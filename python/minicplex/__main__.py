@@ -79,7 +79,7 @@ def run(args: List[str]) -> int:
 
     try:
         M = read_file(path)
-        print(f"minicplex 1.0 (Python) | {path}")
+        print(f"minicplex 2.0 (Python) | {path}")
         print(f"  {M.num_vars} variables ({M.num_integers} integer), {M.num_constrs} constraints, "
               f"{'maximize' if M.obj_sense == ObjSense.MAXIMIZE else 'minimize'}\n")
         if write_path:

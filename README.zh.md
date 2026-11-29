@@ -6,7 +6,7 @@
 
 <p>
 <a href="https://github.com/xudaniel/minicplex/actions/workflows/ci.yml"><img src="https://github.com/xudaniel/minicplex/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-<a href="https://github.com/xudaniel/minicplex/releases"><img src="https://img.shields.io/badge/%E7%89%88%E6%9C%AC-1.0.0-0ea5e9" alt="版本 1.0.0"></a>
+<a href="https://github.com/xudaniel/minicplex/releases"><img src="https://img.shields.io/badge/%E7%89%88%E6%9C%AC-2.0.0-0ea5e9" alt="版本 2.0.0"></a>
 <img src="https://img.shields.io/badge/C%2B%2B-17-00599C?logo=cplusplus&logoColor=white" alt="C++17">
 <img src="https://img.shields.io/badge/Java-17%2B-ED8B00?logo=openjdk&logoColor=white" alt="Java 17+">
 <img src="https://img.shields.io/badge/Python-3.9%2B-3776AB?logo=python&logoColor=white" alt="Python 3.9+">
@@ -411,7 +411,7 @@ ctest --test-dir build          # 或 ./build/minicplex_tests
 输出示例：
 
 ```
-minicplex 1.0 | examples/facility.lp
+minicplex 2.0 | examples/facility.lp
   15 variables (15 integer), 7 constraints, minimize
 
 Status:       Optimal
@@ -1807,7 +1807,7 @@ cmake -S . -B build-asan -DMINICPLEX_SANITIZE=ON -DCMAKE_BUILD_TYPE=Debug \
 | 预处理不删除变量 | 不需要把解变换回原模型 | 少了一些更激进的化简（如变量替换、对偶推理） |
 | 不专门处理无界整数方向 | 简单 | 整数变量无界、而且 LP 的界沿某条射线保持不变时，分支定界可能永远证明不完最优（通常早已找到最优解，最终状态是 NodeLimit）。对拍中 6,000 道题里遇到过 1 道 |
 
-后续路线（见 PRD）：v1.1 还剩覆盖割、MPS 读取等；v2.0 改为稀疏 LU 分解的修正单纯形，届时恢复基和换基都会便宜很多。
+后续路线（见 PRD）：v2.1 做 MPS 读取、解文件和范围约束，v2.2 做覆盖割和树内割平面；v3.0 改为稀疏 LU 分解的修正单纯形，届时恢复基和换基都会便宜很多。
 
 ## 开发与测试
 

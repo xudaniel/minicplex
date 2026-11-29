@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "minicplex"
-version = "1.0"
+version = "2.0"
 description = "A tiny, readable LP / MIP solver (simplex, branch and bound, Gomory cuts) in pure Python — a line-by-line port of the C++ minicplex"
 readme = "README.md"
 requires-python = ">=3.9"

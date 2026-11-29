@@ -6,7 +6,7 @@
 
 <p>
 <a href="https://github.com/xudaniel/minicplex/actions/workflows/ci.yml"><img src="https://github.com/xudaniel/minicplex/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-<a href="https://github.com/xudaniel/minicplex/releases"><img src="https://img.shields.io/badge/release-1.0.0-0ea5e9" alt="Release 1.0.0"></a>
+<a href="https://github.com/xudaniel/minicplex/releases"><img src="https://img.shields.io/badge/release-2.0.0-0ea5e9" alt="Release 2.0.0"></a>
 <img src="https://img.shields.io/badge/C%2B%2B-17-00599C?logo=cplusplus&logoColor=white" alt="C++17">
 <img src="https://img.shields.io/badge/Java-17%2B-ED8B00?logo=openjdk&logoColor=white" alt="Java 17+">
 <img src="https://img.shields.io/badge/Python-3.9%2B-3776AB?logo=python&logoColor=white" alt="Python 3.9+">
@@ -341,7 +341,7 @@ Three ideas carry most of the weight:
 Sample output:
 
 ```text
-minicplex 1.0 | examples/facility.lp
+minicplex 2.0 | examples/facility.lp
   15 variables (15 integer), 7 constraints, minimize
 
 Status:       Optimal

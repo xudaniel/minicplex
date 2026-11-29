@@ -7,7 +7,7 @@
 
   <groupId>io.github.xudaniel</groupId>
   <artifactId>minicplex</artifactId>
-  <version>1.0.0</version>
+  <version>2.0.0</version>
   <packaging>jar</packaging>
   <name>minicplex (Java)</name>
   <description>一个迷你 CPLEX：线性规划 + 混合整数规划求解器（C++ 版的逐行移植）</description>
