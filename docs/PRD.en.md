@@ -6,9 +6,9 @@
 |---|---|
 | Product | minicplex |
 | Owner | Daniel Xu |
-| Version | v1.0.0 (released) → v1.1 / v2.0 (planned) |
-| Status | v1.0.0 released as a GitHub Release; repository `xudaniel/minicplex` |
-| Last updated | 2026-11-19 |
+| Version | v2.0.0 (released) → v2.1 / v2.2 / v3.0 (planned) |
+| Status | v2.0.0 released as a GitHub Release; repository `xudaniel/minicplex` |
+| Last updated | 2026-11-29 |
 
 ## 1. Summary
 
@@ -66,8 +66,8 @@ Priorities: P0 = must have, P1 = should have, P2 = nice to have.
 | M-3 | Set a minimisation or maximisation objective, including a constant term | P0 | ✅ v0.1 |
 | M-4 | Look up variables by name | P1 | ✅ v0.1 |
 | M-5 | Modify existing constraints / delete variables | P2 | ⏳ Not started |
-| M-6 | Java modelling API (fluent style `LinExpr.of(2, x).plus(3, y).le(12)`) with the same features as C++ | P1 | ✅ v1.1 |
-| M-7 | Python modelling API (operator overloading `2 * x + 3 * y <= 12`, dataclass parameters) with the same features as C++ | P1 | ✅ v1.1 |
+| M-6 | Java modelling API (fluent style `LinExpr.of(2, x).plus(3, y).le(12)`) with the same features as C++ | P1 | ✅ v2.0 |
+| M-7 | Python modelling API (operator overloading `2 * x + 3 * y <= 12`, dataclass parameters) with the same features as C++ | P1 | ✅ v2.0 |
 
 ### 5.2 Linear programming
 
@@ -78,8 +78,8 @@ Priorities: P0 = must have, P1 = should have, P2 = nice to have.
 | L-2 | `<=`, `>=`, `=`, negative right-hand sides, free variables, negative bounds | P0 | ✅ v0.1 |
 | L-3 | Detect infeasibility and unboundedness | P0 | ✅ v0.1 |
 | L-4 | Prevent cycling under degeneracy (Bland's rule) | P0 | ✅ v0.1 |
-| L-5 | Report duals (shadow prices) and reduced costs | P1 | ✅ v1.1 |
-| L-6 | Revised simplex with LU factorisation and sparse matrices | P1 | ⏳ v2.0 |
+| L-5 | Report duals (shadow prices) and reduced costs | P1 | ✅ v2.0 |
+| L-6 | Revised simplex with LU factorisation and sparse matrices | P1 | ⏳ v3.0 |
 | L-7 | Dual simplex | P1 | ✅ v1.0 |
 
 ### 5.3 Mixed-integer programming
@@ -88,13 +88,13 @@ Priorities: P0 = must have, P1 = should have, P2 = nice to have.
 |---|---|---|---|
 | I-1 | Branch-and-bound with best-bound node selection | P0 | ✅ v0.1 |
 | I-2 | Most-fractional branching | P0 | ✅ v0.1 |
-| I-3 | Rounding heuristic to find feasible solutions early; polishing before acceptance (fix integers, re-solve the continuous part) | P1 | ✅ v0.1 (polishing v1.1) |
+| I-3 | Rounding heuristic to find feasible solutions early; polishing before acceptance (fix integers, re-solve the continuous part) | P1 | ✅ v0.1 (polishing v2.0) |
 | I-4 | Bound strengthening for integral objectives | P1 | ✅ v0.1 |
 | I-5 | Relative gap, node limit, time limit | P0 | ✅ v0.1 |
-| I-6 | Cutting planes: Gomory mixed-integer cuts at the root | P1 | ✅ v1.1 |
-| I-6b | Cover cuts, cuts inside the tree | P2 | ⏳ v1.2 |
-| I-7 | Presolve: bound propagation, big-M coefficient tightening, redundant-row removal | P1 | ✅ v1.1 |
-| I-8 | Pseudo-cost and strong branching (reliability branching) | P2 | ✅ v1.1 |
+| I-6 | Cutting planes: Gomory mixed-integer cuts at the root | P1 | ✅ v2.0 |
+| I-6b | Cover cuts, cuts inside the tree | P2 | ⏳ v2.2 |
+| I-7 | Presolve: bound propagation, big-M coefficient tightening, redundant-row removal | P1 | ✅ v2.0 |
+| I-8 | Pseudo-cost and strong branching (reliability branching) | P2 | ✅ v2.0 |
 | I-9 | Warm-started nodes (reuse the parent basis) + plunging + dual cutoff pruning | P1 | ✅ v1.0 |
 
 ### 5.4 Files and command line
@@ -105,9 +105,9 @@ Priorities: P0 = must have, P1 = should have, P2 = nice to have.
 | F-2 | Write the CPLEX LP format, with identical results after a round trip | P1 | ✅ v0.1 |
 | F-3 | CLI options `--relax`, `--gap`, `--nodes`, `--time`, `--quiet`, `--all`, `--write` | P0 | ✅ v0.1 |
 | F-4 | CPLEX-style node log (nodes, nodes left, objective, best integer, best bound, gap) | P1 | ✅ v0.1 |
-| F-5 | Read the MPS format | P2 | ⏳ v1.1 |
-| F-6 | Write solution files (`.sol`) | P2 | ⏳ v1.1 |
-| F-7 | Range constraints (`-2 <= x + y <= 5`) | P2 | ⏳ v1.1 |
+| F-5 | Read the MPS format | P2 | ⏳ v2.1 |
+| F-6 | Write solution files (`.sol`) | P2 | ⏳ v2.1 |
+| F-7 | Range constraints (`-2 <= x + y <= 5`) | P2 | ⏳ v2.1 |
 
 ### 5.5 Engineering quality
 
@@ -123,7 +123,7 @@ Priorities: P0 = must have, P1 = should have, P2 = nice to have.
 | Category | Requirement |
 |---|---|
 | Correctness | 100% agreement with brute force on random integer programs; correct results on textbook examples |
-| Performance | Models with a few hundred variables and constraints solve within 1 second (v1.0 dense implementation); thousands from v2.0 |
+| Performance | Models with a few hundred variables and constraints solve within 1 second (v1.0 dense implementation); thousands from v3.0 |
 | Portability | Only the C++17 standard library and CMake; builds on Linux, macOS and Windows |
 | Readability | Core code kept to a few thousand lines (currently about 2,200 lines of C++), with commented algorithm steps |
 | Numerical stability | Consistent pivot, optimality and integrality tolerances; protection against cycling |
@@ -140,17 +140,19 @@ Priorities: P0 = must have, P1 = should have, P2 = nice to have.
 |---|---|---|
 | v0.1 | Two-phase simplex, branch-and-bound, LP reader and writer, command line, tests | ✅ Done |
 | v1.0 | Bounded simplex, dual simplex warm starts, plunging branch-and-bound, CI / sanitizers / fuzzing / benchmarks (about 4.5× faster in total, 95% fewer iterations) | ✅ Released 2026-11-19 |
-| v1.1 | ✅ Done: reliability branching, root Gomory cuts, presolve (28% fewer nodes on the test set, production planning 10× faster), duals (shadow prices), Java and Python ports (identical computation path). To do: MPS input, solution files, range constraints | In progress |
-| v2.0 | Revised simplex with sparse LU factorisation; take on small MIPLIB instances | Planned |
+| v2.0 | Reliability branching, root Gomory cuts, presolve (28% fewer nodes on the test set, production planning 10× faster), duals (shadow prices), Java and Python ports (identical computation path), the Java and Python courses (including the online and English versions), the solver visualizer. Called v1.1 during development; released as 2.0.0 | ✅ Released 2026-11-29 |
+| v2.1 | MPS input, solution files, range constraints | Planned |
+| v2.2 | Cover cuts, cuts inside the tree | Planned |
+| v3.0 | Revised simplex with sparse LU factorisation; take on small MIPLIB instances | Planned |
 
 ## 9. Risks and mitigations
 
 | Risk | Impact | Mitigation |
 |---|---|---|
 | Round-off leads to wrong feasibility decisions | Wrong results | Consistent tolerances; random comparison tests; scaling if needed |
-| Dense tableau limits model size | Large models are slow or run out of memory | v2.0 moves to revised simplex with sparse LU |
+| Dense tableau limits model size | Large models are slow or run out of memory | v3.0 moves to revised simplex with sparse LU |
 | LP-format details differ from CPLEX | Some files cannot be read | Document the supported subset; report the line and reason when parsing fails |
-| Branch-and-bound may not terminate with unbounded integer variables | Optimality cannot be proven; the node limit is reached | Documented as a known limitation; v1.2 plans cuts inside the tree |
+| Branch-and-bound may not terminate with unbounded integer variables | Optimality cannot be proven; the node limit is reached | Documented as a known limitation; v2.2 plans cuts inside the tree |
 | The C++, Java and Python code bases drift apart | Results differ, maintenance multiplies | Keep the code line-for-line aligned; CI compares node and iteration counts model by model on every commit and fails on any difference |
 | Limited spare time | Schedule slips | Small, independently releasable versions |
 
@@ -173,7 +175,7 @@ Priorities: P0 = must have, P1 = should have, P2 = nice to have.
   The comparison script now handles this case using Meyer's theorem
 - Benchmarks: simplex iterations 777,609 → 40,804, total time 2.78 s → about 0.6 s
 
-## 12. Appendix: v1.1 MIP speed-up acceptance (2026-11-19)
+## 12. Appendix: v2.0 MIP speed-up acceptance (2026-11-19, called v1.1 during development)
 
 - MIP test set (18 models): nodes 47,304 → 34,034 (−28%), 1.7× faster in total; production planning 7,001 → 419 nodes
 - Correctness: 35 unit tests (including the validity of Gomory cuts against 24,532 integer points), ASan/UBSan

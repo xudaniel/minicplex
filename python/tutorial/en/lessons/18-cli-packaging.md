@@ -51,7 +51,7 @@ For others to `pip install` your code, you need a [`pyproject.toml`](../../../py
 ```toml
 [project]
 name = "minicplex"
-version = "1.0"
+version = "2.0"
 requires-python = ">=3.9"
 dependencies = []
 

@@ -17,7 +17,7 @@ from .lp_reader import LpParseError, read_file, read_string
 from .model import INF, Constraint, LinExpr, Model, ObjSense, Sense, Var, VarInfo, VarType
 from .solver import Branching, Params, Result, Status, check_feasible, eval_objective, solve
 
-__version__ = "1.0"
+__version__ = "2.0"
 
 __all__ = [
     "INF", "Branching", "Constraint", "LinExpr", "LpParseError", "Model", "ObjSense", "Params", "Result",

@@ -66,7 +66,7 @@ public final class Main {
 
         try {
             Model M = LpReader.readFile(path);
-            System.out.println("minicplex 1.0 (Java) | " + path);
+            System.out.println("minicplex 2.0 (Java) | " + path);
             System.out.println("  " + M.numVars() + " variables (" + M.numIntegers() + " integer), " + M.numConstrs()
                     + " constraints, " + (M.objSense == ObjSense.MAXIMIZE ? "maximize" : "minimize") + "\n");
             if (!writePath.isEmpty()) {
