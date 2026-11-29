@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solver Visualizer · minicplex</title>
+<meta name="description" content="Watch a real LP/MIP solver think: every simplex pivot, every branch, every cut. Runs in your browser, nothing to install.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpolygon points='4,28 4,6 18,4 28,16 26,28' fill='%233776ab' fill-opacity='.25' stroke='%233776ab' stroke-width='2'/%3E%3Ccircle cx='28' cy='16' r='4' fill='%23bc4c00'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="https://github.com/xudaniel/minicplex">minicplex</a>
+  <span class="crumb" data-i18n="title">Solver Visualizer</span>
+  <nav class="links">
+    <a href="../python/" data-i18n="course">Python course</a>
+    <a href="https://github.com/xudaniel/minicplex">GitHub</a>
+    <button type="button" class="btn ghost" id="lang" aria-label="Switch language">中文</button>
+  </nav>
+</header>
+
+<main class="layout">
+  <aside class="side">
+    <h1 data-i18n="headline">Watch a solver think</h1>
+    <p class="lede" data-i18n="lede">Every simplex pivot, every branch, every cut, from a real LP/MIP solver running in your browser. Pick a model and press play.</p>
+
+    <label class="field"><span data-i18n="model">Model</span>
+      <select id="preset"></select>
+    </label>
+    <p class="blurb" id="blurb"></p>
+
+    <details class="editor" id="editor-box">
+      <summary data-i18n="edit">Edit the model (CPLEX LP format)</summary>
+      <textarea id="lp" spellcheck="false" rows="12" aria-label="LP model"></textarea>
+      <p class="hint" data-i18n="editHint">Two variables get a picture of the feasible region; any size gets the search tree. Ctrl+Enter solves.</p>
+    </details>
+
+    <fieldset class="opts">
+      <legend data-i18n="settings">Solver settings</legend>
+      <label><input type="checkbox" id="opt-presolve" checked> <span data-i18n="presolve">Presolve</span></label>
+      <label><input type="checkbox" id="opt-cuts" checked> <span data-i18n="cuts">Gomory cuts at the root</span></label>
+      <label><input type="checkbox" id="opt-relax"> <span data-i18n="relax">Ignore "whole number" (LP only)</span></label>
+      <label class="field"><span data-i18n="branching">Branching rule</span>
+        <select id="opt-branching">
+          <option value="pc" data-i18n="pc">Reliability (pseudo-costs)</option>
+          <option value="frac" data-i18n="frac">Most fractional</option>
+        </select>
+      </label>
+    </fieldset>
+
+    <button type="button" class="btn primary wide" id="solve" disabled data-i18n="loading">Loading Python…</button>
+    <p class="status" id="status" role="status"></p>
+    <div class="summary" id="summary" hidden></div>
+  </aside>
+
+  <section class="stage" aria-live="polite">
+    <div class="controls" id="controls">
+      <button type="button" class="btn icon" id="first" aria-label="First step" title="Home">⏮</button>
+      <button type="button" class="btn icon" id="prev" aria-label="Previous step" title="←">◀</button>
+      <button type="button" class="btn primary icon" id="play" aria-label="Play" title="Space">▶</button>
+      <button type="button" class="btn icon" id="next" aria-label="Next step" title="→">▶︎|</button>
+      <button type="button" class="btn icon" id="last" aria-label="Last step" title="End">⏭</button>
+      <button type="button" class="btn" id="next-node" data-i18n="nextNode">Next node ⤵</button>
+      <input type="range" id="scrub" min="0" max="0" value="0" aria-label="Step">
+      <span class="counter" id="counter">0 / 0</span>
+      <select id="speed" aria-label="Speed">
+        <option value="1400" data-i18n="slow">Slow</option>
+        <option value="700" selected data-i18n="normal">Normal</option>
+        <option value="250" data-i18n="fast">Fast</option>
+      </select>
+    </div>
+
+    <div class="narration">
+      <div class="now" id="now"></div>
+      <div class="why" id="why"></div>
+    </div>
+
+    <div class="panels">
+      <figure class="panel" id="plot-panel">
+        <figcaption id="plot-title" data-i18n="plotTitle">Feasible region</figcaption>
+        <div class="canvas" id="plot"></div>
+        <div class="legend" id="plot-legend"></div>
+      </figure>
+      <figure class="panel">
+        <figcaption data-i18n="treeTitle">Branch-and-bound tree</figcaption>
+        <div class="canvas tree" id="tree"></div>
+        <div class="legend" id="tree-legend"></div>
+      </figure>
+    </div>
+
+    <details class="log-box" open>
+      <summary data-i18n="logTitle">Solver trace (click a line to jump)</summary>
+      <ol class="log" id="log"></ol>
+    </details>
+  </section>
+</main>
+
+<footer class="foot">
+  <span data-i18n="foot">The solver is minicplex's Python port: the same steps as the C++ and Java versions, unchanged. Not affiliated with IBM.</span>
+  <a href="https://github.com/xudaniel/minicplex/tree/main/viz" data-i18n="source">Source</a>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>

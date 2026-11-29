@@ -1,0 +1,145 @@
+[
+  {
+    "id": "bakery-lp",
+    "name": {
+      "en": "Bakery: fractions allowed (LP)",
+      "zh": "面包店：允许做半个（线性规划）"
+    },
+    "blurb": {
+      "en": "The simplex method in its purest form: start at a corner, walk along edges to better corners, stop when no neighbour is better. Two steps to the answer 3 cakes + 1.5 bread.",
+      "zh": "最纯粹的单纯形法：从一个角出发，沿着边走到更好的角，没有更好的邻居就停。两步走到 3 个蛋糕 + 1.5 个面包。"
+    },
+    "options": {
+      "presolve": true,
+      "cuts": true,
+      "relax": false,
+      "branching": "pc"
+    },
+    "expect": {
+      "status": "Optimal",
+      "nodes": 0,
+      "iterations": 2,
+      "objective": 21.0
+    },
+    "lp": "\\ A bakery makes cakes (5 profit) and bread (4 profit).\n\\ Flour and labour are limited. Halves are allowed here.\nMaximize\n profit: 5 cake + 4 bread\nSubject To\n flour: 6 cake + 4 bread <= 24\n labor: cake + 2 bread <= 6\nEnd\n"
+  },
+  {
+    "id": "bakery",
+    "name": {
+      "en": "Bakery: whole items (MIP)",
+      "zh": "面包店：必须做整数个"
+    },
+    "blurb": {
+      "en": "Now 1.5 loaves is not allowed. With default settings, presolve tightens the bounds and one Gomory cut slices off the fractional corner: the root LP lands on a whole-number answer and no branching is needed.",
+      "zh": "现在不能做 1.5 个面包了。默认设置下，预处理先收紧边界，一个 Gomory 割切掉带小数的那个角，根节点的 LP 直接落在整数解上，一次分支都不用。"
+    },
+    "options": {
+      "presolve": true,
+      "cuts": true,
+      "relax": false,
+      "branching": "pc"
+    },
+    "expect": {
+      "status": "Optimal",
+      "nodes": 1,
+      "iterations": 6,
+      "objective": 20.0
+    },
+    "lp": "\\ The same bakery, but only whole cakes and loaves.\nMaximize\n profit: 5 cake + 4 bread\nSubject To\n flour: 6 cake + 4 bread <= 24\n labor: cake + 2 bread <= 6\nGeneral\n cake bread\nEnd\n"
+  },
+  {
+    "id": "bakery-bb",
+    "name": {
+      "en": "Bakery: branch and bound only",
+      "zh": "面包店：只用分支定界"
+    },
+    "blurb": {
+      "en": "Presolve and cuts are off, so the solver must branch: bread ≤ 1 or bread ≥ 2, then cake ≤ 3 or cake ≥ 4. Watch the region split and the dual simplex repair each child in one step.",
+      "zh": "关掉预处理和割平面，求解器只能分支：面包 ≤ 1 或 ≥ 2，再分蛋糕 ≤ 3 或 ≥ 4。看可行域被一刀刀切开，对偶单纯形一步就修好每个孩子。"
+    },
+    "options": {
+      "presolve": false,
+      "cuts": false,
+      "relax": false,
+      "branching": "pc"
+    },
+    "expect": {
+      "status": "Optimal",
+      "nodes": 5,
+      "iterations": 10,
+      "objective": 20.0
+    },
+    "lp": "\\ Whole items again, with presolve and cuts switched off:\n\\ pure branch and bound.\nMaximize\n profit: 5 cake + 4 bread\nSubject To\n flour: 6 cake + 4 bread <= 24\n labor: cake + 2 bread <= 6\nGeneral\n cake bread\nEnd\n"
+  },
+  {
+    "id": "workshop",
+    "name": {
+      "en": "Workshop: a real search tree",
+      "zh": "木工坊：一棵真正的搜索树"
+    },
+    "blurb": {
+      "en": "The LP optimum (3.44 tables, 1.47 chairs) is far from any whole-number point, so the search goes several levels deep. Watch nodes get pruned once a good plan is known.",
+      "zh": "LP 最优解（3.44 张桌子、1.47 把椅子）离整数点很远，搜索要往下好几层。注意找到一个好方案之后，很多节点被直接剪掉。"
+    },
+    "options": {
+      "presolve": true,
+      "cuts": true,
+      "relax": false,
+      "branching": "pc"
+    },
+    "expect": {
+      "status": "Optimal",
+      "nodes": 11,
+      "iterations": 21,
+      "objective": 36.0
+    },
+    "lp": "\\ A workshop makes tables and chairs from wood and labour.\nMaximize\n profit: 9 tables + 8 chairs\nSubject To\n wood: 5 tables + 8 chairs <= 29\n labor: 7 tables + 4 chairs <= 30\nGeneral\n tables chairs\nEnd\n"
+  },
+  {
+    "id": "no-integer",
+    "name": {
+      "en": "A line with no whole-number points",
+      "zh": "一条线上没有整数点"
+    },
+    "blurb": {
+      "en": "Every LP has a solution, yet there is no whole-number answer. Branch and bound has to prove it by closing every branch. (Turn presolve back on: it spots this at once.)",
+      "zh": "每个 LP 都有解，但整数解一个都没有。分支定界只能把每一支都关掉来证明这一点。（把预处理打开试试：它一眼就看出来了。）"
+    },
+    "options": {
+      "presolve": false,
+      "cuts": false,
+      "relax": false,
+      "branching": "pc"
+    },
+    "expect": {
+      "status": "Infeasible",
+      "nodes": 7,
+      "iterations": 8
+    },
+    "lp": "\\ x + y has to be exactly 1.5: impossible with whole numbers.\nMaximize\n obj: x + y\nSubject To\n half: 2 x + 2 y = 3\nBounds\n x <= 3\n y <= 3\nGeneral\n x y\nEnd\n"
+  },
+  {
+    "id": "backpack",
+    "name": {
+      "en": "Backpack: 8 yes-or-no choices",
+      "zh": "背包：8 个选或不选"
+    },
+    "blurb": {
+      "en": "Eight variables, so no picture of the region: watch the bars (fractional values in orange) and the tree instead. Each branch fixes one item to 0 (leave it) or 1 (pack it).",
+      "zh": "8 个变量画不出可行域，看条形图（橙色 = 还不是整数）和搜索树。每次分支把一件装备定成 0（不带）或 1（带上）。"
+    },
+    "options": {
+      "presolve": true,
+      "cuts": true,
+      "relax": false,
+      "branching": "pc"
+    },
+    "expect": {
+      "status": "Optimal",
+      "nodes": 27,
+      "iterations": 57,
+      "objective": 62.0
+    },
+    "lp": "\\ Pack the most valuable gear into a 31 kg backpack.\nMaximize\n value: 13 tent + 7 stove + 11 camera + 8 books + 18 laptop + 20 jacket + 19 drone + 10 snacks\nSubject To\n weight: 6 tent + 5 stove + 9 camera + 10 books + 12 laptop + 6 jacket + 11 drone + 4 snacks <= 31\nBinary\n tent stove camera books laptop jacket drone snacks\nEnd\n"
+  }
+]

@@ -6,3 +6,4 @@ __pycache__/
 /*.lp
 target/
 python/tutorial/web/_site/
+viz/_site/
