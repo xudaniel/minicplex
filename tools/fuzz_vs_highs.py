@@ -66,6 +66,12 @@ def agree(path, ours_status, ours_obj, highs_status, highs_obj):
         # HiGHS 的 MIP 求解器在 LP 松弛无界时偶尔会报“最优”。按 Meyer 定理（有理数据），
         # 整数规划可行且 LP 松弛无界 ⇒ 整数规划无界，所以此时以 LP 松弛的结论为准。
         relax_status, _ = solve_with_highs(path, relax=True)
+        if relax_status in ('Unbounded', 'InfeasibleOrUnbounded'):
+            return True
+        # HiGHS's presolve can get the relaxation wrong too: CI seed 77, model 229 is a MIP with an integer point
+        # and an integer ray of slope -42 (so unbounded), yet HiGHS with presolve reports the MIP "optimal -1489.17"
+        # and the relaxation "infeasible"; with presolve off it reports both as unbounded. Ask again without presolve.
+        relax_status, _ = solve_with_highs(path, relax=True, presolve=False)
         return relax_status in ('Unbounded', 'InfeasibleOrUnbounded')
     return False
 
