@@ -38,12 +38,12 @@
 
 </div>
 
+> **个人项目，与 IBM 及其竞争对手无关。** minicplex 是 Daniel Xu 以个人身份进行的研究，与 IBM 及 IBM 的任何竞争对手均无隶属关系，未经其赞助、审阅或认可，也不代表任何雇主的观点。CPLEX 是 IBM 的商标；minicplex 不是 CPLEX，只读写它公开的 LP 文件格式。完整声明见[免责声明](DISCLAIMER.md#中文)。
+
 **minicplex** 是一个零依赖的 LP / MIP 求解器，C++17 写成，另有逐行移植的 Java 版和纯 Python 版。它能读写 CPLEX `.lp` 文件，
 提供类似 Concert 的建模 API，打印类似 CPLEX 的分支定界日志。写它是为了**从内部看懂** IBM ILOG CPLEX 这类求解器：
 代码不长，注释详细，加上 `--trace` 就能看到单纯形的每一次换基、每一个割平面、每一次分支。
 它同时是 **Java 课**和 **Python 课**的教材：从没写过代码的人，也能从打印第一行字一路学到读懂这个求解器。
-
-> **与 IBM 无关，也未经 IBM 认可。** CPLEX 是 IBM 的商标；minicplex 只读写它公开的 LP 文件格式。这是一个学习项目，不是 CPLEX 的替代品。
 
 <p align="center"><img src="docs/assets/demo.svg" alt="minicplex 求解一个生产排程整数规划" width="760"></p>
 
@@ -1916,7 +1916,7 @@ python3 itinerary_agent.py --all
 
 ## 免责声明与许可证
 
-与 IBM 无关，也未经 IBM 认可。CPLEX 是 IBM 的商标；minicplex 只读写它公开的 LP 文件格式。
+minicplex 是 Daniel Xu 的个人项目，与 IBM 及 IBM 的任何竞争对手均无关，也未经其认可。CPLEX 是 IBM 的商标；minicplex 只读写它公开的 LP 文件格式。完整声明见[免责声明](DISCLAIMER.md#中文)。
 
 [MIT](LICENSE)。欢迎提 issue 和 pull request，流程见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 

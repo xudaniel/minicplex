@@ -38,14 +38,14 @@
 
 </div>
 
+> **Personal project — not affiliated with IBM or any IBM competitor.** minicplex is Daniel Xu's personal research, created in his individual capacity. It is not affiliated with, sponsored, reviewed or endorsed by IBM or any IBM competitor, and does not represent the views of any employer. CPLEX is a trademark of IBM; minicplex is not CPLEX and only reads and writes its public LP file format. See the full [Disclaimer](DISCLAIMER.md).
+
 **minicplex** is a dependency-free LP / MIP solver written in C++17, with line-by-line ports to Java 17 and pure Python. It reads and
 writes CPLEX `.lp` files, offers a Concert-style modelling API and prints a CPLEX-style branch-and-bound log. It
 was written to understand solvers like IBM ILOG CPLEX **from the inside**: the code is short and heavily commented,
 and `--trace` shows every simplex pivot, every cut and every branching decision.
 It is also the textbook for a **Java course** and a **Python course** that take complete beginners from their first
 line of output to reading the solver's own code.
-
-> **Not affiliated with or endorsed by IBM.** CPLEX is a trademark of IBM; minicplex only reads and writes its public LP file format. This is a learning project, not a CPLEX replacement.
 
 <p align="center"><img src="docs/assets/demo.svg" alt="minicplex solving a production-planning MIP" width="760"></p>
 
@@ -716,7 +716,6 @@ python3 itinerary_agent.py --all --lang en
 
 ## Disclaimer and license
 
-Not affiliated with or endorsed by IBM. CPLEX is a trademark of IBM; minicplex only reads and writes its public LP
-file format. This is a learning project, not a CPLEX replacement.
+minicplex is a personal project by Daniel Xu, not affiliated with or endorsed by IBM or any IBM competitor. CPLEX is a trademark of IBM; minicplex only reads and writes its public LP file format. This is a learning project, not a CPLEX replacement. See the full [Disclaimer](DISCLAIMER.md).
 
 [MIT](LICENSE). Issues and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
