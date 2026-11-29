@@ -97,6 +97,6 @@ A ceiling of 24 is correct, just looser than 21. **Any** valid set of shadow pri
 
 - Run lesson 1's example with `--trace` to see every simplex pivot, and compare with where section 2's shadow prices come from;
 - Read minicplex's [`lp_engine.py`](../../../minicplex/lp_engine.py) and find the lines that compute the dual prices;
-- The main README's [Code tour](../../../../README.en.md#code-tour) walks through the algorithms section by section.
+- The main README's [Code tour](../../../../README.md#code-tour) walks through the algorithms section by section.
 
 [← Command-line programs and packaging](18-cli-packaging.md) · [Contents](../README.md)

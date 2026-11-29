@@ -84,7 +84,7 @@ deactivate                       # 用完退出
 
 - 把第 12 课的选课助手改成一个真正的命令行工具：`python3 -m planner courses.csv --max-hours 20`，结果写成 JSON。
 - 读 minicplex 的源代码。推荐顺序：[`model.py`](../../minicplex/model.py) → [`lp_reader.py`](../../minicplex/lp_reader.py) → [`solver.py`](../../minicplex/solver.py) → [`lp_engine.py`](../../minicplex/lp_engine.py)。
-  主 README 的[代码解析](../../../README.md#代码解析)一节逐段讲了算法。
+  主 README 的[代码解析](../../../README.zh.md#代码解析)一节逐段讲了算法。
 - 给 minicplex 提一个 pull request：比如给 LP 读取器加一种新的语法，记得同时加测试（流程见 [CONTRIBUTING.md](../../../CONTRIBUTING.md)）。
 - 想学第二门语言？同一个求解器还有 [Java 版和 20 节 Java 课](../../../java/tutorial/README.md)。
 

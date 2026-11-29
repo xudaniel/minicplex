@@ -4,6 +4,32 @@
 
 ## [未发布]
 
+### 仓库首页改为英文优先
+- `README.md` 现在是英文版，中文版改名为 `README.zh.md`，两页顶部互相切换；仓库里指向这两个文件的链接都已同步
+- 「与 IBM 无关、CPLEX 是 IBM 商标」的说明移到 README 开头；中文版补上了这句说明
+- 与求解器无关的 `learning/` 材料（Hash 与傅里叶、补班 agent、行程 agent）移到 README 末尾的附录，文件和网址不变
+- 网站根地址 https://xudaniel.github.io/minicplex/ 改为默认打开英文 Python 课
+- 新增社交分享图 `docs/assets/social-preview.png`
+
+### 学习材料：旅行行程 agent，一句话改行程
+- 新增 `learning/itinerary-agent/`（和求解器无关，用 OR-Tools CP-SAT）：补班 agent 的五站流水线，会计的题换成带时间窗的排程；三天虚构行程、十个景点，规则有路上 30 分钟、已买票的时段、午饭、每天最多两个区
+- 逐站打印并给每一站打 ✓（开门后到、关门和收工前玩完、相邻两站隔够 30 分钟）；支持单句、`--all`、`-i` 和 `--lang en`
+- `test_itinerary_agent.py` 中英文各一套（共 10 个）：原计划 60、睡懒觉 60、第二天五点回 53、退天守阁 56、必去动物园 58，以及反问、拒绝、要确认和两个拿掉规则的翻车现场；中英文 README 顶部互切
+
+### 学习材料：补班 agent，一句话到方案的五步
+- **英文版**：`--lang en` 切换整条流水线的说法和输出（英文句子也能读成改动单），模型和数字只有一份；新增 `README.md`，中英文 README 顶部可以互相切换；测试中英文各跑一套，两边数字必须一致
+- 新增 `learning/staffing-agent/`（和求解器无关，求解用 OR-Tools）：护士长的一句话经过助理 `parse`、门卫 `guard`、会计 `solve`、老师傅 `sanity`、秘书 `explain` 五站，得到补班方案、费用和审批人；数字是虚拟诊所的自编数字
+- `walkthrough.py` 逐站打印输入、输出和核对算式，支持单句、`--all`（主角、三个翻车现场、四道考考你）和 `-i` 交互
+- `test_staffing_agent.py` 覆盖 11 种说法（678、656、641、600、520、753，以及反问、拒绝、要确认、罚金为 1 时什么都不排）；没装 OR-Tools 时整组跳过，未接入 CI
+
+### 学习材料：手写 Hash 和傅里叶
+- 新增 `learning/hash-fourier/`（和求解器无关）：纯 C 手写 SHA-256（`hash_demo.c`，`--trace` 逐轮追踪雪崩效应）、FNV-1a（`simple_hash.c`，另有 Python 版）、傅里叶变换的 DFT（`fourier.c`）和 FFT（`fft.c`）；只用 `<stdio.h>`，`sin`、`cos`、开方都是手写的
+- 互动小课 `course/index.html`：八个实验（指纹、雪崩、六十四轮、撞车、混音、探针、对半拆、回得去吗），每个先猜再动手，单个文件，手机可用
+- `tests/course_test.js` 把课程页面里的算法取出来，和 C 版的结果逐项对比
+- 傅里叶游戏厅 `arcade/index.html`：四个小游戏（调音、认谱、寻频、画圆），十二颗星，带音效、计时、连对和成绩榜，单个文件，中英文可切换；`arcade/test.js` 检查算法和出题逻辑
+- 哈希游戏厅 `arcade/hash.html`：两个小游戏（挖矿、撞车赌局），六颗星，同样带音效和成绩榜，单个文件，中英文可切换；`arcade/hash_test.js` 检查 SHA-256、挖矿和撞车
+- 上线 https://xudaniel.github.io/minicplex/hash-fourier/ ：新增首页 `learning/hash-fourier/index.html`，连着互动课和两个游戏厅并显示各自的进度；三个页面底部加回首页的链接；`pages.yml` 发布前先跑三个核对脚本（脚本失败时现在会返回非零退出码）
+
 ### Python 课第 19 课：为什么知道这是最优解
 - 新增第 19 课（中英文）：影子价格怎么证明上限（对偶证书）、分支定界的“两头夹”和间隙、零和博弈的保底和封顶、容差和提前停止；练习里手写证书检查，并给点球博弈证明最优；含一道 🤔 先猜后跑
 - Python 课共 27 节；进阶改为 13～19

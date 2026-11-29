@@ -29,7 +29,7 @@ cands.sort(key=lambda cd: -cd[2])  # stable sort: equally strong cuts keep their
 
 When two cuts are equally strong, the one that comes first is the one added, which changes the whole search that follows. Porting to Java ran straight into this: the staff-rostering example has two equally strong cuts,
 and C++'s `std::sort` (**not** stable) and Java's stable sort picked different ones. Same optimum, but 8 nodes in one and 11 in the other; another C++ standard library could change it again.
-Now all three versions use a stable sort, so every step is the same. (More in the main README's [Same answers, same path](../../../../README.en.md#same-answers-same-path).)
+Now all three versions use a stable sort, so every step is the same. (More in the main README's [Same answers, same path](../../../../README.md#same-answers-same-path).)
 
 ## 3. Heaps: always take out the best first
 
