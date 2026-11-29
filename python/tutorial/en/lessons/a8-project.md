@@ -49,7 +49,7 @@ It's almost the problem statement copied out: variables, limits, goal. Finding t
 
 66 combinations take a moment to loop through. But with 30 kinds of fruit and up to 10 of each, there are 11³⁰ combinations (about 1.7 × 10³¹): at a hundred million per second, that's tens of millions of billions of years.
 A solver doesn't try them one by one; it uses the "simplex method" and "branch and bound" to skip almost all of them cleverly (the main README's
-[How it works](../../../../README.en.md#how-it-works) explains the idea in plain words).
+[How it works](../../../../README.md#how-it-works) explains the idea in plain words).
 
 ## 6. Your turn
 

@@ -20,7 +20,7 @@ The code you read is the code that really runs.
 - If you've done a little programming (any language) and know what variables, if and loops are, you can start at lesson 1.
 - If you want to know how a "real Python project" is organised: modules, classes, operator overloading, dataclasses, tests...
 - You don't need to know optimisation algorithms; wherever they come up they're explained in plain words. For a 5-minute introduction, read
-  [How it works](../../../README.en.md#how-it-works) in the main README.
+  [How it works](../../../README.md#how-it-works) in the main README.
 
 ## Getting ready
 

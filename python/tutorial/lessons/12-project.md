@@ -71,7 +71,7 @@ index["算法"] <= index["Python"]                                              
 - 改成从文件读课程表，文件不存在或格式不对时给出友好的提示（第 9 课）。
 - 读 minicplex 的源代码。推荐顺序：[`model.py`](../../minicplex/model.py)（建模层）→ [`lp_reader.py`](../../minicplex/lp_reader.py)（读文件）→
   [`solver.py`](../../minicplex/solver.py)（分支定界）→ [`lp_engine.py`](../../minicplex/lp_engine.py)（单纯形法内核）。
-  主 README 的[代码解析](../../../README.md#代码解析)一节逐段讲解了算法（用的是 C++ 版，Python 版是逐行对应的）。
+  主 README 的[代码解析](../../../README.zh.md#代码解析)一节逐段讲解了算法（用的是 C++ 版，Python 版是逐行对应的）。
 - 也想学 Java？同一个求解器的 [Java 版和 20 节 Java 课](../../../java/tutorial/README.md)，可以对照着看同一段算法在两种语言里怎么写。
 
 🎉 恭喜你学完了正式课！还想继续？**进阶 13～19 课**补上真实项目里天天用的几样：读报错和调试、函数进阶、装饰器、生成器、文件和数据、命令行和打包。

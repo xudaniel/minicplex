@@ -84,7 +84,7 @@ The engineering skills are now complete: reading errors, debugging, writing test
 
 - Turn lesson 12's course planner into a real command-line tool: `python3 -m planner courses.csv --max-hours 20`, writing the result as JSON.
 - Read the minicplex source. Suggested order: [`model.py`](../../../minicplex/model.py) → [`lp_reader.py`](../../../minicplex/lp_reader.py) → [`solver.py`](../../../minicplex/solver.py) → [`lp_engine.py`](../../../minicplex/lp_engine.py).
-  The main README's [Code tour](../../../../README.en.md#code-tour) walks through the algorithms section by section.
+  The main README's [Code tour](../../../../README.md#code-tour) walks through the algorithms section by section.
 - Send minicplex a pull request: for example, a new piece of syntax for the LP reader, with tests to go with it (the process is in [CONTRIBUTING.md](../../../../CONTRIBUTING.md)).
 - Want a second language? The same solver also has a [Java version with a 20-lesson Java course](../../../../java/tutorial/README.md) (in Chinese).
 

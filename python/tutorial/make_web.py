@@ -145,8 +145,8 @@ def main():
             (dst / name).write_text(src.read_text(encoding="utf-8").replace("__VERSION__", version), encoding="utf-8")
         counts.append(f"{lang} {len(lessons)} 课")
     (out / "index.html").write_text(
-        '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=python/">'
-        '<title>minicplex</title><a href="python/">用 minicplex 学 Python</a> · <a href="python/en/">Learn Python with minicplex</a>\n', encoding="utf-8")
+        '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=python/en/">'
+        '<title>minicplex</title><a href="python/en/">Learn Python with minicplex</a> · <a href="python/">用 minicplex 学 Python</a>\n', encoding="utf-8")
     (out / ".nojekyll").write_text("", encoding="utf-8")
     if args.pyodide:
         want = re.search(r'const VERSION = "([^"]+)"', (WEB / "worker.mjs").read_text(encoding="utf-8")).group(1)
