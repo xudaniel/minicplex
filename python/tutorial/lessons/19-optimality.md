@@ -97,6 +97,6 @@ x 那一列 6 × 1 + 1 × 0 = 6 ≥ 5，y 那一列 4 × 1 + 2 × 0 = 4 ≥ 4，
 
 - 用 `--trace` 跑第 1 课的例子，看每一步单纯形转轴，对照第 2 节的影子价格是怎么出来的；
 - 读 minicplex 的 [`lp_engine.py`](../../minicplex/lp_engine.py)，找到算对偶价格的那几行；
-- 主 README 的[代码解析](../../../README.md#代码解析)一节逐段讲了算法。
+- 主 README 的[代码解析](../../../README.zh.md#代码解析)一节逐段讲了算法。
 
 [← 命令行程序和打包](18-cli-packaging.md) · [目录](../README.md)

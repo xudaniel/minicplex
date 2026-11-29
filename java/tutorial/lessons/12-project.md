@@ -99,7 +99,7 @@ java/tutorial/run.sh 12
 2. **从文件读：** 把课程表存成 `courses.txt`，用 `Files.readString` 读进来，再交给 `parse`。
 3. **做成命令行工具：** `java ... CoursePlanner courses.txt --hours 20 --credits 10`，参考 `Main.java` 怎么解析参数。
 4. **看看求解器怎么想的：** 在 `choose` 里打开 `Params.trace`，看分支定界一步步怎么找到答案。
-5. **自己出题：** 把排班、排课、配餐、装箱……任何“在限制下选最好的”的问题写成模型。主 README 的[建模技巧速查表](../../../README.md#建模技巧速查表)能帮你把规则翻译成约束。
+5. **自己出题：** 把排班、排课、配餐、装箱……任何“在限制下选最好的”的问题写成模型。主 README 的[建模技巧速查表](../../../README.zh.md#建模技巧速查表)能帮你把规则翻译成约束。
 
 ## 6. 结业
 
@@ -108,7 +108,7 @@ java/tutorial/run.sh 12
 接下来可以：
 
 - 从 [`Solver.java`](../../src/main/java/minicplex/Solver.java) 的 `solve()` 开始，读分支定界的完整流程；
-- 对照主 README 的[代码解析](../../../README.md#代码解析)（讲的是 C++ 版，Java 版逐行对应）读单纯形内核；
+- 对照主 README 的[代码解析](../../../README.zh.md#代码解析)（讲的是 C++ 版，Java 版逐行对应）读单纯形内核；
 - 给 minicplex 提一个 pull request，流程见 [CONTRIBUTING.md](../../../CONTRIBUTING.md)。
 
 [← 包、访问控制和测试](11-testing.md) · [目录](../README.md)
