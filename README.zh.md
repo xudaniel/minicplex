@@ -13,6 +13,7 @@
 <a href="java/tutorial/README.md"><img src="https://img.shields.io/badge/Java%20%E8%AF%BE-20%20%E8%8A%82-f59e0b" alt="Java 课 20 节"></a>
 <a href="python/tutorial/README.md"><img src="https://img.shields.io/badge/Python%20%E8%AF%BE-27%20%E8%8A%82-3776AB" alt="Python 课 27 节"></a>
 <a href="https://xudaniel.github.io/minicplex/python/"><img src="https://img.shields.io/badge/%E5%9C%A8%E7%BA%BF%E5%AD%A6-%E4%B8%8D%E7%94%A8%E5%AE%89%E8%A3%85-16a34a" alt="在线学 Python：不用安装"></a>
+<a href="https://xudaniel.github.io/minicplex/viz/?lang=zh"><img src="https://img.shields.io/badge/%E7%9C%8B%E5%AE%83%E6%80%8E%E4%B9%88%E7%AE%97-%E6%B5%8F%E8%A7%88%E5%99%A8%E9%87%8C%E5%B0%B1%E8%83%BD%E7%9C%8B-bc4c00" alt="看求解器怎么算：浏览器里就能看"></a>
 <img src="https://img.shields.io/badge/%E4%BE%9D%E8%B5%96-%E9%9B%B6-22c55e" alt="零依赖">
 <a href="LICENSE"><img src="https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-MIT-64748b" alt="MIT"></a>
 </p>
@@ -23,6 +24,7 @@
 
 <p>
 <a href="#30-秒上手"><b>30 秒上手</b></a> ·
+<a href="#看它怎么想求解器可视化"><b>看它怎么想</b></a> ·
 <a href="#用大白话讲-minicplex先看这里">大白话原理</a> ·
 <a href="#例子">例子</a> ·
 <a href="#代码解析">代码解析</a> ·
@@ -30,7 +32,8 @@
 <a href="#python-版">Python 版</a> ·
 <a href="#用它学-java"><b>用它学 Java</b></a> ·
 <a href="#用它学-python"><b>用它学 Python</b></a> ·
-<a href="docs/PRD.md">PRD</a>
+<a href="docs/PRD.md">PRD</a> ·
+<a href="ABOUT.md"><b>关于本项目</b></a>
 </p>
 
 </div>
@@ -43,6 +46,38 @@
 > **与 IBM 无关，也未经 IBM 认可。** CPLEX 是 IBM 的商标；minicplex 只读写它公开的 LP 文件格式。这是一个学习项目，不是 CPLEX 的替代品。
 
 <p align="center"><img src="docs/assets/demo.svg" alt="minicplex 求解一个生产排程整数规划" width="760"></p>
+
+<details>
+<summary><b>📑 完整目录</b>（这份 README 很长，点开按需跳转；想了解项目来历和理念，请看 <a href="ABOUT.md">关于本项目</a>）</summary>
+
+| 想做什么 | 去哪一节 |
+|---|---|
+| 马上跑起来 | [30 秒上手](#30-秒上手) · [编译](#编译) · [命令行用法](#命令行用法) |
+| 不装任何东西，先看它怎么算 | [看它怎么想（求解器可视化）](#看它怎么想求解器可视化)（[打开网页](https://xudaniel.github.io/minicplex/viz/?lang=zh)） |
+| 学编程 | [用它学 Java](#用它学-java) · [用它学 Python](#用它学-python)（[网页版](https://xudaniel.github.io/minicplex/python/)） |
+| 不懂数学，先看懂原理 | [用大白话讲 minicplex](#用大白话讲-minicplex先看这里) · [术语对照表](#术语对照表) · [它是怎么工作的](#它是怎么工作的) |
+| 学建模 | [入门例子 01～05](#入门例子从最简单开始) · [进阶建模技巧 06～10](#进阶建模技巧0610) · [建模技巧速查表](#建模技巧速查表) · [练习题](#练习题) · [简单和复杂例子](#简单和复杂例子) |
+| 在代码里调用 | [C++ 建模 API](#c-建模-api) · [Java 版](#java-版) · [Python 版](#python-版) · [功能一览](#功能一览) |
+| 读懂源码 | [工作原理](#工作原理) · [代码解析](#代码解析)（单纯形内核、预处理、Gomory 割、分支定界、不变式、复杂度） |
+| 参与开发 | [想改代码？从这里下手](#8-想改代码从这里下手) · [设计取舍与局限](#9-设计取舍与局限) · [开发与测试](#开发与测试) · [目录结构](#目录结构) · [CONTRIBUTING](CONTRIBUTING.md) |
+| 了解项目 | [关于本项目](ABOUT.md)（缘起、理念、历程、FAQ） · [PRD](docs/PRD.md) · [更新日志](CHANGELOG.md) · [后续方向](#后续方向) |
+
+</details>
+
+## 看它怎么想（求解器可视化）
+
+**[▶ 打开求解器可视化](https://xudaniel.github.io/minicplex/viz/?lang=zh)**：真正的求解器在你的浏览器里运行（什么都不用装），
+你可以一步一步地看它在做什么，每一步对应 trace 的一行。
+
+<p align="center"><a href="https://xudaniel.github.io/minicplex/viz/?lang=zh"><img src="docs/assets/visualizer.zh.png" alt="可视化页面：分支定界搜到一半，左边是带两条 Gomory 割的可行域，右边是有剪枝和不可行节点的搜索树" width="760"></a></p>
+
+- **两个变量：看得见几何。** 可行域、单纯形从一个角走到另一个角、每次分支把区域切开、Gomory 割（虚线）、所有整数点。
+- **任何大小：搜索树一步步长出来。** 已分支、剪枝（✂）、不可行（✕）、新的最好方案（★）；点一个节点就跳过去。变量多于两个时，用条形图显示每个变量的取值。
+- **每一步都有大白话解释**，中英文都有，旁边就是求解器自己打印的那行 `--trace`。
+- **改模型、改设置**（预处理、割平面、分支规则、只解 LP），看搜索过程怎么变。自带 6 个例子，从两步就解完的 LP 到 27 个节点的背包。
+
+为了做这个，求解器一行都没改：[`viz/recorder.py`](viz/recorder.py) 在旁边“听”原封不动的 Python 版，
+测试保证记录时的节点数、单纯形迭代次数和普通求解完全相同（也和 C++ 版相同）。详见 [`viz/README.md`](viz/README.md)。
 
 ## 亮点
 
@@ -115,6 +150,7 @@ cmake -S . -B build && cmake --build build -j
 java/build.sh && java/tutorial/run.sh A01       # 想学 Java？做第一道练习（只需要 JDK 17+）
 python3 python/tutorial/run.py A01              # 想学 Python？做第一道练习（只需要 Python 3.9+，什么都不用装）
 # 连 Python 都不想装？直接打开网页版：https://xudaniel.github.io/minicplex/python/
+# 只想看看求解器怎么算？在浏览器里看：https://xudaniel.github.io/minicplex/viz/?lang=zh
 ```
 
 `examples/bakery.lp` 就是用 CPLEX LP 格式写的一道小题：
@@ -337,7 +373,7 @@ flowchart TD
 | 灵敏度分析 | 线性规划的影子价格（对偶值）和既约成本：`Result::duals`、`Result::reducedCosts`，命令行 `--duals` |
 | 求解参数 | 相对 MIP 间隙、节点上限、时间上限、只求 LP 松弛；分支规则、割平面轮数、预处理开关 |
 | 输入输出 | CPLEX LP 格式读取（Minimize/Maximize、Subject To、Bounds、General、Binary、End）与写出 |
-| 语言 | C++17 版（主版本）和 Java 17 版（逐行移植，计算路径完全相同，CI 每次提交逐题核对） |
+| 语言 | C++17 版（主版本）、Java 17 版和 Python 3.9+ 版（都是逐行移植，计算路径完全相同，CI 每次提交逐题核对） |
 | 求解状态 | Optimal（最优）、Infeasible（不可行）、Unbounded（无界）、InfeasibleOrUnbounded、NodeLimit、TimeLimit、IterationLimit |
 
 ## 编译
@@ -1810,6 +1846,7 @@ GitHub Actions（`.github/workflows/ci.yml`）在每次提交时自动执行：L
 ## 目录结构
 
 ```
+README.md（英文）  README.zh.md  ABOUT.md（关于本项目）  CHANGELOG.md  CONTRIBUTING.md  LICENSE
 docs/      PRD.md / PRD.en.md（产品需求文档，中 / 英）  ortools-comparison.md（与 OR-Tools 对拍记录）
            releases/（发布说明）  assets/（logo 和演示图）
 include/   model.hpp  solver.hpp  lp_reader.hpp
@@ -1828,6 +1865,8 @@ java/      build.sh  pom.xml  tutorial/（Java 教程：A1～A8 零基础 + 12 �
 python/    minicplex/（求解器包：model.py lp_engine.py solver.py lp_reader.py presolve.py ……）  pyproject.toml
            tutorial/（Python 教程：A1～A8 零基础 + 12 课；lessons/、exercises/、solutions/、run.py）
            examples/（15 个例子）  tests/test_solver.py
+viz/       求解器可视化：recorder.py（在旁边“听” Python 版求解器）  index.html  app.js  presets.json
+           make_site.py  test_recorder.py  test_viz.py（网页：https://xudaniel.github.io/minicplex/viz/）
 learning/  hash-fourier/（和求解器无关的练习：纯 C 手写 SHA-256、FNV-1a、DFT、FFT，course/ 互动小课，arcade/ 傅里叶和哈希两个游戏厅）
            staffing-agent/（一句话到补班方案的五站流水线，OR-Tools 求解，walkthrough.py 逐站打印，--lang en 切英文）
            itinerary-agent/（一句话改旅行行程，CP-SAT 排程，逐站打印并核对时间，--lang en 切英文）
@@ -1880,3 +1919,5 @@ python3 itinerary_agent.py --all
 与 IBM 无关，也未经 IBM 认可。CPLEX 是 IBM 的商标；minicplex 只读写它公开的 LP 文件格式。
 
 [MIT](LICENSE)。欢迎提 issue 和 pull request，流程见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
+想知道这个项目为什么存在、坚持哪些原则、一路踩过哪些坑，请看 **[关于本项目（ABOUT.md）](ABOUT.md)**。

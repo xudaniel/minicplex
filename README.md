@@ -13,6 +13,7 @@
 <a href="java/tutorial/README.md"><img src="https://img.shields.io/badge/Java%20course-20%20lessons-f59e0b" alt="Java course: 20 lessons"></a>
 <a href="python/tutorial/en/README.md"><img src="https://img.shields.io/badge/Python%20course-27%20lessons-3776AB" alt="Python course: 27 lessons"></a>
 <a href="https://xudaniel.github.io/minicplex/python/en/"><img src="https://img.shields.io/badge/learn%20online-no%20install-16a34a" alt="Learn Python online: no install"></a>
+<a href="https://xudaniel.github.io/minicplex/viz/"><img src="https://img.shields.io/badge/watch%20it%20think-in%20your%20browser-bc4c00" alt="Watch the solver think, in your browser"></a>
 <img src="https://img.shields.io/badge/dependencies-none-22c55e" alt="No dependencies">
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-64748b" alt="MIT"></a>
 </p>
@@ -23,6 +24,7 @@
 
 <p>
 <a href="#quick-start"><b>Quick start</b></a> ·
+<a href="#watch-it-think"><b>Watch it think</b></a> ·
 <a href="#how-it-works">How it works</a> ·
 <a href="#examples">Examples</a> ·
 <a href="#code-tour">Code tour</a> ·
@@ -30,7 +32,8 @@
 <a href="#python-version">Python version</a> ·
 <a href="#learn-java-with-minicplex"><b>Learn Java</b></a> ·
 <a href="#learn-python-with-minicplex"><b>Learn Python</b></a> ·
-<a href="docs/PRD.en.md">PRD</a>
+<a href="docs/PRD.en.md">PRD</a> ·
+<a href="ABOUT.md">About (中文)</a>
 </p>
 
 </div>
@@ -45,6 +48,25 @@ line of output to reading the solver's own code.
 > **Not affiliated with or endorsed by IBM.** CPLEX is a trademark of IBM; minicplex only reads and writes its public LP file format. This is a learning project, not a CPLEX replacement.
 
 <p align="center"><img src="docs/assets/demo.svg" alt="minicplex solving a production-planning MIP" width="760"></p>
+
+## Watch it think
+
+**[▶ Open the solver visualizer](https://xudaniel.github.io/minicplex/viz/)**: the real solver runs in your browser (nothing to install) and you step
+through what it does, one trace line at a time.
+
+<p align="center"><a href="https://xudaniel.github.io/minicplex/viz/"><img src="docs/assets/visualizer.png" alt="The visualizer half-way through a branch-and-bound search: the feasible region with two Gomory cuts on the left, the search tree with pruned and infeasible nodes on the right" width="760"></a></p>
+
+- **Two variables? See the geometry.** The feasible region, the simplex walking from corner to corner, each branch
+  slicing the region, Gomory cuts as dashed lines, and the whole-number points.
+- **Any size: the search tree grows as you step.** Branched, pruned (✂), infeasible (✕) and new-best (★) nodes; click
+  one to jump to it. Models with more variables show a bar per variable instead of the picture.
+- **Every step explained in plain words**, in English or Chinese, next to the solver's own `--trace` line.
+- **Change the model or the settings** (presolve, cuts, branching rule, LP only) and watch the search change. Six
+  ready-made examples, from a two-step LP to a 27-node backpack.
+
+Nothing in the solver is changed for this: [`viz/recorder.py`](viz/recorder.py) listens to the unmodified Python port,
+and the tests check that recording gives exactly the same nodes and simplex iterations as a plain solve (and the same
+as the C++ version). See [`viz/README.md`](viz/README.md).
 
 ## Highlights
 
@@ -117,7 +139,8 @@ Reads and writes CPLEX `.lp` files, prints a CPLEX-style node log, and reports s
 </table>
 
 > **Language note.** The source code and its comments are in English. The detailed tutorial, the `--trace`
-> narration and the comments in the examples are in Chinese; this page summarises them in English.
+> narration and the comments in the examples are in Chinese; this page summarises them in English, and the
+> [visualizer](https://xudaniel.github.io/minicplex/viz/) shows the trace in English.
 
 ## Quick start
 
@@ -130,6 +153,7 @@ ctest --test-dir build                          # run the test suite
 java/build.sh && java/tutorial/run.sh A01       # learning Java? run the first exercise (JDK 17+ only)
 python3 python/tutorial/en/run.py A01           # learning Python? first exercise (Python 3.9+, nothing to install)
 # or skip installing Python altogether: https://xudaniel.github.io/minicplex/python/
+# or just watch the solver work, in the browser: https://xudaniel.github.io/minicplex/viz/
 ```
 
 `examples/bakery.lp` is a tiny model in CPLEX LP format: a bakery makes cakes (profit 5) and loaves of bread
@@ -647,6 +671,8 @@ bench/     models/  baseline.csv  baseline_v0.1.csv
 tests/     test_solver.cpp
 java/      build.sh  pom.xml  src/main/java/minicplex/  src/test/java/  examples/  tutorial/ (Java course)
 python/    minicplex/ (solver package)  pyproject.toml  examples/  tests/  tutorial/ (Python course)
+viz/       the solver visualizer: recorder.py (listens to the Python solver)  index.html  app.js  presets.json
+           make_site.py  test_recorder.py  test_viz.py (online at https://xudaniel.github.io/minicplex/viz/)
 learning/  hash-fourier/ (unrelated to the solver: SHA-256, FNV-1a, DFT and FFT in plain C, plus an
            interactive mini-course, Chinese only; arcade/ has four Fourier games and two hash games in English and Chinese;
            online at https://xudaniel.github.io/minicplex/hash-fourier/)

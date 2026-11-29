@@ -35,6 +35,8 @@
    python3 tools/fuzz_vs_highs.py fuzz fuzz/ours.csv
    ```
 4. 新功能请附测试；行为变化请写进 `CHANGELOG.md` 的“未发布”一节。
+5. 改了 `--trace` 的措辞或新增了一种 trace 行时，同步求解器可视化：`viz/app.js` 的 `RULES` 里补英文翻译，
+   `viz/test_recorder.py` 的 `KNOWN` 里补前缀（`python3 -m unittest discover -s viz -p "test_recorder.py"`）。
 
 ## 代码风格
 

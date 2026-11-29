@@ -4,6 +4,7 @@ name: 网页版 Python 课
 # 每次都先在真浏览器里把 20 课的答案和练习跑一遍，通过了才发布（只有 main 分支发布）。
 # 同一个网站还带上 https://xudaniel.github.io/minicplex/hash-fourier/ ：Hash 与傅里叶的互动课和两个游戏厅
 # （learning/hash-fourier/ 里的几个单文件网页，核对脚本通过了才复制进去）。
+# 还有 https://xudaniel.github.io/minicplex/viz/ ：求解器可视化（viz/），发布前在浏览器里把每个例子都解一遍、走到最后一步。
 on:
   push:
     branches: [main]
@@ -35,13 +36,16 @@ jobs:
           VERSION=$(sed -n 's/^const VERSION = "\(.*\)";/\1/p' python/tutorial/web/worker.mjs)
           (cd /tmp && npm pack "pyodide@$VERSION" --silent && tar xzf "pyodide-$VERSION.tgz")
       - name: 生成网站
-        run: python python/tutorial/make_web.py --out _site --pyodide /tmp/package
+        run: |
+          python python/tutorial/make_web.py --out _site --pyodide /tmp/package
+          python viz/make_site.py --out _site   # 求解器可视化 /viz/，和课程共用同一份 Pyodide
       - name: 在浏览器里跑一遍全部练习
         run: |
           (cd _site && python -m http.server 8765 > /dev/null 2>&1 &)
           sleep 1
           python python/tutorial/web/test_site.py http://localhost:8765/python/ _site/python/course.json
           python python/tutorial/web/test_site.py http://localhost:8765/python/en/ _site/python/en/course.json
+          python viz/test_viz.py http://localhost:8765/viz/
       - name: 加入 Hash 与傅里叶的互动课和游戏厅（先跑核对脚本）
         run: |
           cd learning/hash-fourier

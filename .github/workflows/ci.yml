@@ -122,6 +122,8 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: 测试（只用标准库 unittest）
         run: python -m unittest discover -s python/tests -v
+      - name: 求解器可视化：记录过程不改变计算（节点数、迭代次数和普通求解相同）
+        run: python -m unittest discover -s viz -p "test_recorder.py" -v
       - name: 能用 pip 安装
         run: pip install ./python && cd /tmp && python -c "import minicplex; print(minicplex.__file__)" && minicplex-py --help > /dev/null
       - name: Python 教程：参考答案全部通过、练习文件和答案同步
