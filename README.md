@@ -38,7 +38,7 @@
 
 </div>
 
-> **Personal project — not affiliated with IBM or any IBM competitor.** minicplex is Daniel Xu's personal research, created in his individual capacity. It is not affiliated with, sponsored, reviewed or endorsed by IBM or any IBM competitor, and does not represent the views of any employer. CPLEX is a trademark of IBM; minicplex is not CPLEX and only reads and writes its public LP file format. See the full [Disclaimer](DISCLAIMER.md).
+> **Personal project — not affiliated with IBM or any IBM competitor.** minicplex is Daniel Xu's personal research, created in his individual capacity. It is not affiliated with, sponsored, reviewed or endorsed by IBM or any IBM competitor, and does not represent the views of any employer. It uses no internal or confidential company information. CPLEX is a trademark of IBM; minicplex is not CPLEX and only reads and writes its public LP file format. See the full [Disclaimer](DISCLAIMER.md).
 
 **minicplex** is a dependency-free LP / MIP solver written in C++17, with line-by-line ports to Java 17 and pure Python. It reads and
 writes CPLEX `.lp` files, offers a Concert-style modelling API and prints a CPLEX-style branch-and-bound log. It
