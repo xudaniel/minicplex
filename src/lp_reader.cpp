@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cctype>
 #include <cstring>
 #include <fstream>
@@ -151,7 +152,16 @@ private:
         return peek().kind == Tok::End || keyword(s, len, mx);
     }
     bool isOp(const char* op, size_t k = 0) const { return peek(k).kind == Tok::Op && peek(k).s == op; }
-    bool isSense() const { return isOp("<=") || isOp(">=") || isOp("="); }
+    bool isSenseAt(size_t k) const { return isOp("<=", k) || isOp(">=", k) || isOp("=", k); }
+    bool isSense() const { return isSenseAt(0); }
+    // True for a leading numeric bound such as "-2 <=" (not a coefficient "-2 x").
+    bool startsWithValueThenSense() const {
+        size_t k = 0;
+        while (isOp("+", k) || isOp("-", k)) ++k;
+        if (peek(k).kind == Tok::Num || (peek(k).kind == Tok::Id && isInfWord(peek(k).s)))
+            return isSenseAt(k + 1);
+        return false;
+    }
     bool isLabel() const { return peek().kind == Tok::Id && isOp(":", 1); }
     static bool isInfWord(const std::string& s) {
         const std::string w = lower(s);
@@ -221,6 +231,36 @@ private:
         if (!atStop()) fail("unexpected token '" + peek().s + "' in objective");
     }
 
+    void addRange(const LinExpr& expr, double lo, double hi, const std::string& name) {
+        if (lo > hi) std::swap(lo, hi);
+        Constraint c;
+        for (const auto& [k, v] : expr.terms)
+            if (v != 0.0) c.coefs[k] = v;
+        c.sense = Sense::RANGE;
+        c.rhs = lo - expr.constant;
+        c.rhsHi = hi - expr.constant;
+        M_.addConstr(std::move(c), name);
+    }
+
+    void addOneSided(const LinExpr& expr, Sense s, double rhs, const std::string& name) {
+        M_.addConstr(makeConstraint(expr, s, LinExpr(rhs)), name);
+    }
+
+    // Combine two senses on the same expression into a range, e.g. x+y >= -2 and <= 5.
+    void addTwoSided(const LinExpr& expr, Sense s1, double v1, Sense s2, double v2, const std::string& name) {
+        auto asLoHi = [&](Sense s, double v, double& lo, double& hi, bool& hasLo, bool& hasHi) {
+            if (s == Sense::LE) { hi = v; hasHi = true; }
+            else if (s == Sense::GE) { lo = v; hasLo = true; }
+            else fail("equality cannot be combined with another sense");
+        };
+        double lo = -INF, hi = INF;
+        bool hasLo = false, hasHi = false;
+        asLoHi(s1, v1, lo, hi, hasLo, hasHi);
+        asLoHi(s2, v2, lo, hi, hasLo, hasHi);
+        if (!hasLo || !hasHi) fail("range constraint needs both a lower and an upper bound");
+        addRange(expr, lo, hi, name);
+    }
+
     void parseConstraints() {
         while (!atStop()) {
             std::string name;
@@ -228,10 +268,33 @@ private:
                 name = peek().s;
                 p_ += 2;
             }
+            if (startsWithValueThenSense()) {  // -2 <= x + y <= 5
+                double v1 = parseValue();
+                Sense s1 = parseSense();
+                LinExpr expr = parseExpr();
+                if (isSense()) {
+                    Sense s2 = parseSense();
+                    double v2 = parseValue();
+                    // "lo <= expr <= hi" or "hi >= expr >= lo"
+                    if (s1 == Sense::LE && s2 == Sense::LE) addRange(expr, v1, v2, name);
+                    else if (s1 == Sense::GE && s2 == Sense::GE) addRange(expr, v2, v1, name);
+                    else fail("unsupported range constraint");
+                } else {
+                    Sense flipped = s1 == Sense::LE ? Sense::GE : s1 == Sense::GE ? Sense::LE : Sense::EQ;
+                    addOneSided(expr, flipped, v1, name);
+                }
+                continue;
+            }
             LinExpr lhs = parseExpr();
             Sense s = parseSense();
             double rhs = parseValue();
-            M_.addConstr(makeConstraint(lhs, s, LinExpr(rhs)), name);
+            if (isSense()) {
+                Sense s2 = parseSense();
+                double rhs2 = parseValue();
+                addTwoSided(lhs, s, rhs, s2, rhs2, name);
+            } else {
+                addOneSided(lhs, s, rhs, name);
+            }
         }
     }
 

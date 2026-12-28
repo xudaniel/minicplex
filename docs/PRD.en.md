@@ -6,7 +6,7 @@
 |---|---|
 | Product | minicplex |
 | Owner | Daniel Xu |
-| Version | v2.0.0 (released) → v2.1 / v2.2 / v3.0 (planned) |
+| Version | v2.0.0 (released) → v2.1 (implemented, unreleased) / v2.2 / v3.0 (planned) |
 | Status | v2.0.0 released as a GitHub Release; repository `xudaniel/minicplex` |
 | Last updated | 2026-11-29 |
 
@@ -105,9 +105,9 @@ Priorities: P0 = must have, P1 = should have, P2 = nice to have.
 | F-2 | Write the CPLEX LP format, with identical results after a round trip | P1 | ✅ v0.1 |
 | F-3 | CLI options `--relax`, `--gap`, `--nodes`, `--time`, `--quiet`, `--all`, `--write` | P0 | ✅ v0.1 |
 | F-4 | CPLEX-style node log (nodes, nodes left, objective, best integer, best bound, gap) | P1 | ✅ v0.1 |
-| F-5 | Read the MPS format | P2 | ⏳ v2.1 |
-| F-6 | Write solution files (`.sol`) | P2 | ⏳ v2.1 |
-| F-7 | Range constraints (`-2 <= x + y <= 5`) | P2 | ⏳ v2.1 |
+| F-5 | Read the MPS format | P2 | ✅ v2.1 |
+| F-6 | Write solution files (`.sol`) | P2 | ✅ v2.1 |
+| F-7 | Range constraints (`-2 <= x + y <= 5`) | P2 | ✅ v2.1 |
 
 ### 5.5 Engineering quality
 
@@ -141,7 +141,7 @@ Priorities: P0 = must have, P1 = should have, P2 = nice to have.
 | v0.1 | Two-phase simplex, branch-and-bound, LP reader and writer, command line, tests | ✅ Done |
 | v1.0 | Bounded simplex, dual simplex warm starts, plunging branch-and-bound, CI / sanitizers / fuzzing / benchmarks (about 4.5× faster in total, 95% fewer iterations) | ✅ Released 2026-11-19 |
 | v2.0 | Reliability branching, root Gomory cuts, presolve (28% fewer nodes on the test set, production planning 10× faster), duals (shadow prices), Java and Python ports (identical computation path), the Java and Python courses (including the online and English versions), the solver visualizer. Called v1.1 during development; released as 2.0.0 | ✅ Released 2026-11-29 |
-| v2.1 | MPS input, solution files, range constraints | Planned |
+| v2.1 | MPS input, solution files, range constraints | Implemented (unreleased) |
 | v2.2 | Cover cuts, cuts inside the tree | Planned |
 | v3.0 | Revised simplex with sparse LU factorisation; take on small MIPLIB instances | Planned |
 

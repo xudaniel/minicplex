@@ -63,22 +63,32 @@ final class Presolve {
             List<Constraint> kept = new ArrayList<>(W.constraints.size());
             for (Constraint c : W.constraints) {
                 if (c.coefs.isEmpty()) {
-                    boolean ok = (c.sense == Sense.LE && 0 <= c.rhs + feasTol)
-                            || (c.sense == Sense.GE && 0 >= c.rhs - feasTol)
-                            || (c.sense == Sense.EQ && Math.abs(c.rhs) <= feasTol);
+                    double[] lohi = new double[2];
+                    c.bounds(lohi);
+                    boolean ok = 0 >= lohi[0] - feasTol && 0 <= lohi[1] + feasTol;
                     if (!ok) return false;
                     ++st.rowsRemoved;
                     changed = true;
                     continue;
                 }
-                double tol = feasTol * (1.0 + Math.abs(c.rhs));
+                double[] lohi = new double[2];
+                c.bounds(lohi);
+                double rowLo = lohi[0], rowHi = lohi[1];
+                double scale = Math.max(Math.abs(rowLo == -INF ? 0.0 : rowLo), Math.abs(rowHi == INF ? 0.0 : rowHi));
+                double tol = feasTol * (1.0 + scale);
                 Activity mn = minActivity(c.coefs, lb, ub), mx = maxActivity(c.coefs, lb, ub);
-                boolean le = c.sense != Sense.GE, ge = c.sense != Sense.LE;
-                if (le && mn.asMin() > c.rhs + tol) return false;
-                if (ge && mx.asMax() < c.rhs - tol) return false;
+                boolean le = finite(rowHi), ge = finite(rowLo);
+                if (le && mn.asMin() > rowHi + tol) return false;
+                if (ge && mx.asMax() < rowLo - tol) return false;
                 // Redundant row?
                 if (c.sense == Sense.LE && mx.asMax() <= c.rhs + 1e-9) { ++st.rowsRemoved; changed = true; continue; }
                 if (c.sense == Sense.GE && mn.asMin() >= c.rhs - 1e-9) { ++st.rowsRemoved; changed = true; continue; }
+                if (c.sense == Sense.EQ && mn.asMin() >= c.rhs - 1e-9 && mx.asMax() <= c.rhs + 1e-9) {
+                    ++st.rowsRemoved; changed = true; continue;
+                }
+                if (c.sense == Sense.RANGE && mn.asMin() >= rowLo - 1e-9 && mx.asMax() <= rowHi + 1e-9) {
+                    ++st.rowsRemoved; changed = true; continue;
+                }
 
                 // Bound propagation.
                 for (Map.Entry<Integer, Double> e : c.coefs.entrySet()) {
@@ -88,14 +98,14 @@ final class Presolve {
                     if (le) {
                         double r = rest(mn, a > 0 ? a * lb[k] : a * ub[k]);
                         if (finite(r)) {
-                            double v = (c.rhs - r) / a;
+                            double v = (rowHi - r) / a;
                             changed |= a > 0 ? tightenUb(k, v, lb, ub, isInt, st) : tightenLb(k, v, lb, ub, isInt, st);
                         }
                     }
                     if (ge) {
                         double r = rest(mx, a > 0 ? a * ub[k] : a * lb[k]);
                         if (finite(r)) {
-                            double v = (c.rhs - r) / a;
+                            double v = (rowLo - r) / a;
                             changed |= a > 0 ? tightenLb(k, v, lb, ub, isInt, st) : tightenUb(k, v, lb, ub, isInt, st);
                         }
                     }
@@ -105,7 +115,7 @@ final class Presolve {
                 }
 
                 // Coefficient tightening on binaries (written as  s * row <= s * rhs).
-                if (c.sense != Sense.EQ) {
+                if (c.sense != Sense.EQ && c.sense != Sense.RANGE) {
                     double s = (c.sense == Sense.LE) ? 1.0 : -1.0;
                     for (Map.Entry<Integer, Double> e : c.coefs.entrySet()) {
                         int k = e.getKey();

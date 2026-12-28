@@ -49,8 +49,19 @@ void Model::writeLP(std::ostream& os) const {
     os << "\nSubject To\n";
     for (const auto& c : constraints) {
         os << ' ' << c.name << ':';
-        writeTerms(os, *this, c.coefs, 0.0);
-        os << ' ' << senseStr(c.sense) << ' ' << num(c.rhs) << '\n';
+        if (c.sense == Sense::RANGE) {
+            os << ' ' << num(c.rhs) << " <= ";
+            // writeTerms always prefixes " + " / " - "; skip a leading " + ".
+            std::ostringstream tmp;
+            writeTerms(tmp, *this, c.coefs, 0.0);
+            std::string body = tmp.str();
+            if (body.size() >= 3 && body[0] == ' ' && body[1] == '+' && body[2] == ' ') body = body.substr(3);
+            else if (body.size() >= 3 && body[0] == ' ' && body[1] == '-' && body[2] == ' ') body = "-" + body.substr(3);
+            os << body << " <= " << num(c.rhsHi) << '\n';
+        } else {
+            writeTerms(os, *this, c.coefs, 0.0);
+            os << ' ' << senseStr(c.sense) << ' ' << num(c.rhs) << '\n';
+        }
     }
     // A binary whose bounds were tightened (e.g. fixed to 0) is written as a
     // general integer with explicit bounds, so no information is lost.

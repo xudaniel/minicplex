@@ -46,6 +46,15 @@ def _num(v: float) -> Optional[float]:
     return v if math.isfinite(v) else None
 
 
+def _constraint_json(c) -> List[Dict[str, Any]]:
+    coefs = {str(k): a for k, a in c.coefs.items()}
+    if c.sense == Sense.RANGE:  # draw a range as its two sides
+        return [{"name": c.name, "coefs": coefs, "sense": ">=", "rhs": c.rhs},
+                {"name": c.name, "coefs": coefs, "sense": "<=", "rhs": c.rhs_hi}]
+    return [{"name": c.name, "coefs": coefs,
+             "sense": {Sense.LE: "<=", Sense.GE: ">=", Sense.EQ: "="}[c.sense], "rhs": c.rhs}]
+
+
 def _model_json(M: Model) -> Dict[str, Any]:
     return {
         "sense": "max" if M.obj_sense == ObjSense.MAXIMIZE else "min",
@@ -54,9 +63,7 @@ def _model_json(M: Model) -> Dict[str, Any]:
         "vars": [{"name": v.name, "lb": _num(v.lb), "ub": _num(v.ub),
                   "type": {VarType.CONTINUOUS: "C", VarType.INTEGER: "I", VarType.BINARY: "B"}[v.type]}
                  for v in M.vars],
-        "constraints": [{"name": c.name, "coefs": {str(k): a for k, a in c.coefs.items()},
-                         "sense": {Sense.LE: "<=", Sense.GE: ">=", Sense.EQ: "="}[c.sense], "rhs": c.rhs}
-                        for c in M.constraints],
+        "constraints": [row for c in M.constraints for row in _constraint_json(c)],
     }
 
 

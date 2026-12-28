@@ -14,7 +14,9 @@ import unittest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
 from minicplex import (INF, Branching, Constraint, LinExpr, LpParseError, Model, ObjSense, Params, Sense, Status,  # noqa: E402
-                       Var, VarType, check_feasible, eval_objective, read_string, solve)
+                       Var, VarType, check_feasible, eval_objective, read_string, solve, to_json, to_sol)
+from minicplex.lp_reader import read_file as read_lp_file  # noqa: E402
+from minicplex.mps_reader import read_file as read_mps_file, read_string as read_mps_string  # noqa: E402
 from minicplex import lp_engine, presolve  # noqa: E402
 
 
@@ -280,6 +282,81 @@ End
     def test_rejects_dangling_operator(self):
         with self.assertRaises(LpParseError):
             read_string("Minimize\n obj: x +\nSubject To\n c: x >= 1\nEnd\n")
+
+
+def _example(name: str) -> str:
+    here = pathlib.Path(__file__).resolve()
+    for base in (here.parents[2], here.parents[1], pathlib.Path.cwd()):
+        p = base / name
+        if p.exists():
+            return str(p)
+    return name
+
+
+class RangeAndIo(unittest.TestCase):
+    def test_range_constraints(self):
+        m = read_string(
+            "Maximize\n obj: x + y\nSubject To\n cap: -2 <= x + y <= 5\n xy: x - y <= 1\n"
+            "Bounds\n 0 <= x <= 4\n 0 <= y <= 4\nEnd\n")
+        self.assertEqual(m.num_constrs, 2)
+        self.assertEqual(m.constraints[0].sense, Sense.RANGE)
+        self.assertTrue(near(m.constraints[0].rhs, -2) and near(m.constraints[0].rhs_hi, 5))
+        r = solve(m)
+        self.assertTrue(r.status == Status.OPTIMAL and near(r.objective, 5))
+        self.assertTrue(check_feasible(m, r.x))
+        m2 = read_string(m.to_lp())
+        self.assertEqual(m2.constraints[0].sense, Sense.RANGE)
+        r2 = solve(m2)
+        self.assertTrue(r2.status == Status.OPTIMAL and near(r2.objective, 5))
+
+    def test_mps_reader(self):
+        bakery = (
+            "NAME BAKERY\nOBJSENSE\n MAX\nROWS\n N profit\n L flour\n L labor\nCOLUMNS\n"
+            " MARK0 'MARKER' 'INTORG'\n"
+            " cake profit 5 flour 6\n cake labor 1\n"
+            " bread profit 4 flour 4\n bread labor 2\n"
+            " MARK1 'MARKER' 'INTEND'\n"
+            "RHS\n rhs flour 24 labor 6\nBOUNDS\n UP b cake 10\n UP b bread 10\nENDATA\n")
+        m = read_mps_string(bakery)
+        self.assertEqual((m.num_vars, m.num_constrs), (2, 2))
+        self.assertEqual(m.obj_sense, ObjSense.MAXIMIZE)
+        r = solve(m)
+        self.assertTrue(r.status == Status.OPTIMAL and near(r.objective, 20))
+
+        ranged = (
+            "NAME RNG\nROWS\n N obj\n L row1\n G row2\n E row3\nCOLUMNS\n"
+            " x obj 1 row1 1\n x row2 1 row3 1\n y obj 1 row1 1\n y row2 1\n"
+            "RHS\n r row1 5 row2 1\n r row3 3\n"
+            "RANGES\n r row1 4 row2 2\n r row3 1\n"
+            "BOUNDS\n FR b x\n FR b y\nENDATA\n")
+        R = read_mps_string(ranged)
+        self.assertEqual(R.constraints[0].sense, Sense.RANGE)
+        self.assertTrue(near(R.constraints[0].rhs, 1) and near(R.constraints[0].rhs_hi, 5))
+        self.assertTrue(near(R.constraints[1].rhs, 1) and near(R.constraints[1].rhs_hi, 3))
+        self.assertTrue(near(R.constraints[2].rhs, 3) and near(R.constraints[2].rhs_hi, 4))
+
+    def test_miplib_small(self):
+        p = read_mps_file(_example("examples/p0033.mps"))
+        self.assertEqual((p.num_vars, p.num_constrs, p.num_integers), (33, 16, 33))
+        rp = solve(p)
+        self.assertTrue(rp.status == Status.OPTIMAL and near(rp.objective, 3089, 1e-5))
+        self.assertTrue(check_feasible(p, rp.x, 1e-5))
+
+        f = read_mps_file(_example("examples/flugpl.mps"))
+        self.assertEqual((f.num_vars, f.num_constrs), (18, 18))
+        rf = solve(f)
+        self.assertTrue(rf.status == Status.OPTIMAL and near(rf.objective, 1201500, 1e-5))
+        self.assertTrue(check_feasible(f, rf.x, 1e-5))
+
+    def test_solution_output(self):
+        m = read_lp_file(_example("examples/bakery.lp"))
+        r = solve(m)
+        sol = to_sol(m, r, "bakery.lp")
+        self.assertIn("<CPLEXSolution", sol)
+        self.assertIn('objectiveValue="20"', sol)
+        js = to_json(m, r, "bakery.lp")
+        self.assertIn('"status": "Optimal"', js)
+        self.assertIn('"objective": 20', js)
 
 
 class RandomVsBruteForce(unittest.TestCase):

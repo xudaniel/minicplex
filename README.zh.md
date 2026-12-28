@@ -39,9 +39,9 @@
 
 </div>
 
-> **个人项目，与 IBM 及其竞争对手无关。** minicplex 是 Daniel Xu 以个人身份进行的研究，与 IBM 及 IBM 的任何竞争对手均无隶属关系，未经其赞助、审阅或认可，也不代表任何雇主的观点；未使用任何公司的内部或保密资料。CPLEX 是 IBM 的商标；minicplex 不是 CPLEX，只读写它公开的 LP 文件格式。完整声明见[免责声明](DISCLAIMER.md#中文)。
+> **个人项目，与 IBM 及其竞争对手无关。** minicplex 是 Daniel Xu 以个人身份进行的研究，与 IBM 及 IBM 的任何竞争对手均无隶属关系，未经其赞助、审阅或认可，也不代表任何雇主的观点；未使用任何公司的内部或保密资料。CPLEX 是 IBM 的商标；minicplex 不是 CPLEX，只读取它公开的 LP 与 MPS 文件格式。完整声明见[免责声明](DISCLAIMER.md#中文)。
 
-**minicplex** 是一个零依赖的 LP / MIP 求解器，C++17 写成，另有逐行移植的 Java 版和纯 Python 版。它能读写 CPLEX `.lp` 文件，
+**minicplex** 是一个零依赖的 LP / MIP 求解器，C++17 写成，另有逐行移植的 Java 版和纯 Python 版。它能读写 CPLEX `.lp` 文件、读取 MPS 文件，
 提供类似 Concert 的建模 API，打印类似 CPLEX 的分支定界日志。写它是为了**从内部看懂** IBM ILOG CPLEX 这类求解器：
 代码不长，注释详细，加上 `--trace` 就能看到单纯形的每一次换基、每一个割平面、每一次分支。
 它同时是 **Java 课**和 **Python 课**的教材：从没写过代码的人，也能从打印第一行字一路学到读懂这个求解器。
@@ -135,7 +135,7 @@ Java 课 20 节、Python 课 27 节（Python 课另有英文版）：8 节零基
 <td width="50%" valign="top">
 
 **🖥️ 用起来像 CPLEX**<br>
-读写 CPLEX `.lp` 文件，命令行打印 CPLEX 风格的节点日志；线性规划还能输出影子价格（`--duals`）。
+读取 CPLEX `.lp` 与 MPS 文件，写出 `.lp` / `.sol` / JSON，命令行打印 CPLEX 风格的节点日志；线性规划还能输出影子价格（`--duals`）。
 
 </td>
 </tr>
@@ -382,11 +382,11 @@ flowchart TD
 |---|---|
 | 线性规划 | 有界变量单纯形（变量边界不占约束行）：组合式第一阶段 + 原始单纯形，加对偶单纯形；Dantzig 定价，退化时切换 Bland 规则防止循环；定期从原矩阵重建单纯形表，抑制舍入误差 |
 | 变量边界 | 上下界、自由变量、负边界、固定变量 |
-| 约束 | `<=`、`>=`、`=`，右端项为负，冗余约束 |
+| 约束 | `<=`、`>=`、`=`，双边范围约束（`-2 <= x + y <= 5`），右端项为负，冗余约束 |
 | 整数规划 | **预处理**（边界传播、0-1 变量大 M 系数收紧、删除冗余行）→ **根节点 Gomory 混合整数割** → **分支定界**：可靠性分支（伪成本 + 强分支初始化）；下潜时子节点从父节点单纯形表热启动，用对偶单纯形几步重新求优；兄弟节点保存父节点的基；对偶单纯形达到截断值即剪枝；取整启发式 + 解抛光（固定整数、重解连续部分）；整数目标函数的界加强 |
 | 灵敏度分析 | 线性规划的影子价格（对偶值）和既约成本：`Result::duals`、`Result::reducedCosts`，命令行 `--duals` |
 | 求解参数 | 相对 MIP 间隙、节点上限、时间上限、只求 LP 松弛；分支规则、割平面轮数、预处理开关 |
-| 输入输出 | CPLEX LP 格式读取（Minimize/Maximize、Subject To、Bounds、General、Binary、End）与写出 |
+| 输入输出 | CPLEX LP 格式读写；MPS 读取（自由/固定格式、INTORG/INTEND、RANGES、BOUNDS）；`.sol` 与 JSON 解文件 |
 | 语言 | C++17 版（主版本）、Java 17 版和 Python 3.9+ 版（都是逐行移植，计算路径完全相同，CI 每次提交逐题核对） |
 | 求解状态 | Optimal（最优）、Infeasible（不可行）、Unbounded（无界）、InfeasibleOrUnbounded、NodeLimit、TimeLimit、IterationLimit |
 
@@ -402,8 +402,10 @@ ctest --test-dir build          # 或 ./build/minicplex_tests
 
 ```bash
 ./build/minicplex examples/facility.lp
+./build/minicplex examples/p0033.mps               # 按扩展名识别 MPS
 ./build/minicplex --relax examples/knapsack.lp      # 只求 LP 松弛
 ./build/minicplex --gap 1e-4 --time 10 model.lp     # 设定间隙和时间上限
+./build/minicplex --sol out.sol --json out.json examples/bakery.lp
 ```
 
 | 参数 | 说明 |
@@ -417,6 +419,9 @@ ctest --test-dir build          # 或 ./build/minicplex_tests
 | `--all` | 也打印取值为 0 的变量 |
 | `--duals` | 线性规划：打印每条约束的影子价格（对偶值）和每个变量的既约成本 |
 | `--write FILE` | 把读入的模型重新写成 LP 格式 |
+| `--sol FILE` | 把解写成 CPLEX 风格的 `.sol`（XML） |
+| `--json [FILE]` | 把解写成 JSON（省略 `FILE` 时输出到标准输出） |
+| `--lp` / `--mps` | 强制按 LP 或 MPS 读取（否则看 `.mps` 扩展名） |
 | `--branch pc\|frac` | 分支规则：`pc` 可靠性 / 伪成本分支（默认），`frac` 最分数变量 |
 | `--cuts K` | 根节点 Gomory 割的轮数（默认 2，0 为关闭） |
 | `--no-presolve` | 关闭预处理 |
@@ -1821,7 +1826,7 @@ cmake -S . -B build-asan -DMINICPLEX_SANITIZE=ON -DCMAKE_BUILD_TYPE=Debug \
 | 预处理不删除变量 | 不需要把解变换回原模型 | 少了一些更激进的化简（如变量替换、对偶推理） |
 | 不专门处理无界整数方向 | 简单 | 整数变量无界、而且 LP 的界沿某条射线保持不变时，分支定界可能永远证明不完最优（通常早已找到最优解，最终状态是 NodeLimit）。对拍中 6,000 道题里遇到过 1 道 |
 
-后续路线（见 PRD）：v2.1 做 MPS 读取、解文件和范围约束，v2.2 做覆盖割和树内割平面；v3.0 改为稀疏 LU 分解的修正单纯形，届时恢复基和换基都会便宜很多。
+后续路线（见 PRD）：v2.2 做覆盖割和树内割平面；v3.0 改为稀疏 LU 分解的修正单纯形，届时恢复基和换基都会便宜很多。
 
 ## 开发与测试
 
@@ -1865,9 +1870,10 @@ README.md（英文）  README.zh.md  ABOUT.md（关于本项目）  CHANGELOG.md
 Dockerfile  .dockerignore
 docs/      PRD.md / PRD.en.md（产品需求文档，中 / 英）  ortools-comparison.md（与 OR-Tools 对拍记录）
            releases/（发布说明）  assets/（logo 和演示图）
-include/   model.hpp  solver.hpp  lp_reader.hpp
-src/       simplex.cpp  branch_and_bound.cpp  presolve.cpp  lp_reader.cpp  model.cpp  main.cpp
-examples/  basics/（01～05 入门、06～10 进阶建模技巧）  *.lp  api_demo.cpp  easy1/easy2/hard_* 例子
+include/   model.hpp  solver.hpp  lp_reader.hpp  mps_reader.hpp  model_io.hpp  solution_io.hpp
+src/       simplex.cpp  branch_and_bound.cpp  presolve.cpp  lp_reader.cpp  mps_reader.cpp
+           model_io.cpp  solution_io.cpp  model.cpp  main.cpp
+examples/  basics/（01～05 入门、06～10 进阶建模技巧）  *.lp  *.mps  api_demo.cpp  easy1/easy2/hard_* 例子
 tools/     gen_random.cpp  bench.cpp  verify_with_highs.py  fuzz_vs_highs.py
            verify_with_ortools.py  fuzz_vs_ortools.py  bench_compare.py
            compare_java_cpp.py  compare_examples_java_cpp.sh  compare_examples_py_cpp.sh
@@ -1890,8 +1896,8 @@ learning/  hash-fourier/（和求解器无关的练习：纯 C 手写 SHA-256、
 
 ## 后续方向
 
-稀疏 LU 分解的修正单纯形法（扩大到上千规模）、覆盖割和树内割平面、更强的预处理、
-MPS 文件支持。详见 PRD 的路线图。
+稀疏 LU 分解的修正单纯形法（扩大到上千规模）、覆盖割和树内割平面、更强的预处理。
+详见 PRD 的路线图。
 
 ## 附录：其他学习材料
 
@@ -1932,7 +1938,7 @@ python3 itinerary_agent.py --all
 
 ## 免责声明与许可证
 
-minicplex 是 Daniel Xu 的个人项目，与 IBM 及 IBM 的任何竞争对手均无关，也未经其认可。CPLEX 是 IBM 的商标；minicplex 只读写它公开的 LP 文件格式。完整声明见[免责声明](DISCLAIMER.md#中文)。
+minicplex 是 Daniel Xu 的个人项目，与 IBM 及 IBM 的任何竞争对手均无关，也未经其认可。CPLEX 是 IBM 的商标；minicplex 只读取它公开的 LP 与 MPS 文件格式。完整声明见[免责声明](DISCLAIMER.md#中文)。
 
 [MIT](LICENSE)。欢迎提 issue 和 pull request，流程见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 

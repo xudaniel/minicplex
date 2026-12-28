@@ -48,8 +48,7 @@ LPEngine::LPEngine(const Model& M, double objSign)
         const Constraint& con = M.constraints[i];
         for (const auto& [k, v] : con.coefs) A_[static_cast<size_t>(i) * n_ + k] += v;
         const int s = n_ + i;
-        lb_[s] = (con.sense == Sense::LE) ? -INF : con.rhs;
-        ub_[s] = (con.sense == Sense::GE) ? INF : con.rhs;
+        constraintBounds(con, lb_[s], ub_[s]);
     }
     for (int j = 0; j < n_; ++j) {
         lb_[j] = M.vars[j].lb;

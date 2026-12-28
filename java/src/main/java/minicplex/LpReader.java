@@ -7,12 +7,14 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Reader for (a practical subset of) the CPLEX LP file format.
  *
  * <p>Supported sections: Minimize/Maximize, Subject To, Bounds, General(s)/Integer(s),
  * Binary/Binaries, End. Comments start with '\'.
+ * Two-sided range constraints such as {@code -2 <= x + y <= 5} are stored as {@link Sense#RANGE}.
  */
 public final class LpReader {
     private LpReader() {}
@@ -187,8 +189,17 @@ public final class LpReader {
         }
         private boolean isOp(String op, int k) { return peek(k).kind == Kind.OP && peek(k).s.equals(op); }
         private boolean isOp(String op) { return isOp(op, 0); }
-        private boolean isSense() { return isOp("<=") || isOp(">=") || isOp("="); }
+        private boolean isSenseAt(int k) { return isOp("<=", k) || isOp(">=", k) || isOp("=", k); }
+        private boolean isSense() { return isSenseAt(0); }
         private boolean isLabel() { return peek(0).kind == Kind.ID && isOp(":", 1); }
+        /** True for a leading numeric bound such as "-2 <=" (not a coefficient "-2 x"). */
+        private boolean startsWithValueThenSense() {
+            int k = 0;
+            while (isOp("+", k) || isOp("-", k)) ++k;
+            if (peek(k).kind == Kind.NUM || (peek(k).kind == Kind.ID && isInfWord(peek(k).s)))
+                return isSenseAt(k + 1);
+            return false;
+        }
         private static boolean isInfWord(String s) {
             String w = lower(s);
             return w.equals("inf") || w.equals("infinity");
@@ -257,6 +268,31 @@ public final class LpReader {
             if (!atStop()) throw fail("unexpected token '" + peek(0).s + "' in objective");
         }
 
+        private void addRange(LinExpr expr, double lo, double hi, String name) {
+            if (lo > hi) { double t = lo; lo = hi; hi = t; }
+            Constraint c = new Constraint();
+            for (Map.Entry<Integer, Double> e : expr.terms.entrySet())
+                if (e.getValue() != 0.0) c.coefs.put(e.getKey(), e.getValue());
+            c.sense = Sense.RANGE;
+            c.rhs = lo - expr.constant;
+            c.rhsHi = hi - expr.constant;
+            M.addConstr(c, name);
+        }
+
+        private void addTwoSided(LinExpr expr, Sense s1, double v1, Sense s2, double v2, String name) {
+            double lo = -Model.INF, hi = Model.INF;
+            boolean hasLo = false, hasHi = false;
+            Sense[] ss = {s1, s2};
+            double[] vs = {v1, v2};
+            for (int i = 0; i < 2; ++i) {
+                if (ss[i] == Sense.LE) { hi = vs[i]; hasHi = true; }
+                else if (ss[i] == Sense.GE) { lo = vs[i]; hasLo = true; }
+                else throw fail("equality cannot be combined with another sense");
+            }
+            if (!hasLo || !hasHi) throw fail("range constraint needs both a lower and an upper bound");
+            addRange(expr, lo, hi, name);
+        }
+
         private void parseConstraints() {
             while (!atStop()) {
                 String name = "";
@@ -264,10 +300,32 @@ public final class LpReader {
                     name = peek(0).s;
                     p += 2;
                 }
+                if (startsWithValueThenSense()) {  // -2 <= x + y <= 5
+                    double v1 = parseValue();
+                    Sense s1 = parseSense();
+                    LinExpr expr = parseExpr();
+                    if (isSense()) {
+                        Sense s2 = parseSense();
+                        double v2 = parseValue();
+                        if (s1 == Sense.LE && s2 == Sense.LE) addRange(expr, v1, v2, name);
+                        else if (s1 == Sense.GE && s2 == Sense.GE) addRange(expr, v2, v1, name);
+                        else throw fail("unsupported range constraint");
+                    } else {
+                        Sense flipped = s1 == Sense.LE ? Sense.GE : s1 == Sense.GE ? Sense.LE : Sense.EQ;
+                        M.addConstr(Constraint.make(expr, flipped, LinExpr.constant(v1)), name);
+                    }
+                    continue;
+                }
                 LinExpr lhs = parseExpr();
                 Sense s = parseSense();
                 double rhs = parseValue();
-                M.addConstr(Constraint.make(lhs, s, LinExpr.constant(rhs)), name);
+                if (isSense()) {
+                    Sense s2 = parseSense();
+                    double rhs2 = parseValue();
+                    addTwoSided(lhs, s, rhs, s2, rhs2, name);
+                } else {
+                    M.addConstr(Constraint.make(lhs, s, LinExpr.constant(rhs)), name);
+                }
             }
         }
 

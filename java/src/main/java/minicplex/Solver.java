@@ -51,10 +51,11 @@ public final class Solver {
         for (Constraint c : M.constraints) {
             double lhs = 0.0;
             for (Map.Entry<Integer, Double> t : c.coefs.entrySet()) lhs += t.getValue() * x[t.getKey()];
-            double t = tol * (1.0 + Math.abs(c.rhs));
-            if (c.sense == Sense.LE && lhs > c.rhs + t) return false;
-            if (c.sense == Sense.GE && lhs < c.rhs - t) return false;
-            if (c.sense == Sense.EQ && Math.abs(lhs - c.rhs) > t) return false;
+            double[] lohi = new double[2];
+            c.bounds(lohi);
+            double lo = lohi[0], hi = lohi[1];
+            double t = tol * (1.0 + Math.max(Math.abs(lo == -INF ? 0.0 : lo), Math.abs(hi == INF ? 0.0 : hi)));
+            if (lhs < lo - t || lhs > hi + t) return false;
         }
         return true;
     }

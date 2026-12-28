@@ -25,7 +25,10 @@ add_library(minicplex_lib
   src/simplex.cpp
   src/branch_and_bound.cpp
   src/presolve.cpp
-  src/lp_reader.cpp)
+  src/lp_reader.cpp
+  src/mps_reader.cpp
+  src/model_io.cpp
+  src/solution_io.cpp)
 target_include_directories(minicplex_lib PUBLIC include)
 target_compile_options(minicplex_lib PRIVATE -Wall -Wextra)
 
@@ -56,7 +59,7 @@ target_link_libraries(minicplex_bench PRIVATE minicplex_lib)
 enable_testing()
 add_executable(minicplex_tests tests/test_solver.cpp)
 target_link_libraries(minicplex_tests PRIVATE minicplex_lib)
-add_test(NAME unit_tests COMMAND minicplex_tests)
+add_test(NAME unit_tests COMMAND minicplex_tests WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 
 # 冒烟测试：每个例子都要能跑通（退出码 0）
 foreach(ex api_demo easy1_bakery easy2_projects hard_production_plan hard_staff_schedule)
@@ -65,6 +68,8 @@ endforeach()
 foreach(lp production knapsack facility mixed bakery)
   add_test(NAME cli_${lp} COMMAND minicplex --quiet ${CMAKE_SOURCE_DIR}/examples/${lp}.lp)
 endforeach()
+add_test(NAME cli_p0033 COMMAND minicplex --quiet ${CMAKE_SOURCE_DIR}/examples/p0033.mps)
+add_test(NAME cli_flugpl COMMAND minicplex --quiet ${CMAKE_SOURCE_DIR}/examples/flugpl.mps)
 foreach(ex ${BASICS})
   add_test(NAME basics_${ex} COMMAND basics_${ex})
 endforeach()

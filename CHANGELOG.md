@@ -4,6 +4,13 @@
 
 ## [未发布]
 
+### v2.1 文件与输入输出
+- 读取 MPS（自由格式与固定列格式）：`NAME`、`OBJSENSE` / `OBJNAME`、`ROWS`、`COLUMNS`（含 `INTORG` / `INTEND`）、`RHS`、`RANGES`、`BOUNDS`、`ENDATA`；命令行按 `.mps` 扩展名自动选择，也可用 `--mps` / `--lp` 强制指定
+- LP 与 MPS 的双边范围约束（如 `-2 <= x + y <= 5`，以及 MPS `RANGES`）在模型层记为 `Sense::RANGE`
+- 命令行 `--sol FILE` 写出 CPLEX 风格 `.sol`（XML），`--json [FILE]` 写出 JSON 解
+- C++ / Java / Python 同步实现；测试覆盖范围约束、MPS 读写、`.sol` / JSON，以及 MIPLIB 小题 `p0033`（最优 3089）和 `flugpl`（最优 1201500）
+- 求解器可视化把范围约束画成两条边
+
 ### Docker
 - 新增多阶段 `Dockerfile` 和 `.dockerignore`：`test` 目标在 Ubuntu 24.04 上编译并运行 C++ / Java / Python 测试，`dev` 目标提供交互式开发环境，默认 `runtime` 目标是只含 `minicplex` 命令行的精简镜像
 

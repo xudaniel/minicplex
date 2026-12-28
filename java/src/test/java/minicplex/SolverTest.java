@@ -335,6 +335,80 @@ public final class SolverTest {
         check(threw, "reader rejects a dangling operator");
     }
 
+    static String examplePath(String name) {
+        if (new java.io.File(name).exists()) return name;
+        if (new java.io.File("../" + name).exists()) return "../" + name;
+        return name;
+    }
+
+    static void testRangeConstraints() {
+        Model m = LpReader.readString(
+                "Maximize\n obj: x + y\nSubject To\n cap: -2 <= x + y <= 5\n xy: x - y <= 1\n"
+                        + "Bounds\n 0 <= x <= 4\n 0 <= y <= 4\nEnd\n");
+        check(m.numConstrs() == 2, "range reader size");
+        check(m.constraints.get(0).sense == Sense.RANGE, "range sense");
+        check(near(m.constraints.get(0).rhs, -2) && near(m.constraints.get(0).rhsHi, 5), "range bounds");
+        Result r = Solver.solve(m);
+        check(r.status == Status.OPTIMAL && near(r.objective, 5), "range solve");
+        check(Solver.checkFeasible(m, r.x), "range feasible");
+        Model m2 = LpReader.readString(m.toLP());
+        check(m2.constraints.get(0).sense == Sense.RANGE, "range write/read");
+        Result r2 = Solver.solve(m2);
+        check(r2.status == Status.OPTIMAL && near(r2.objective, 5), "range round trip");
+    }
+
+    static void testMpsReader() {
+        String bakery =
+                "NAME BAKERY\nOBJSENSE\n MAX\nROWS\n N profit\n L flour\n L labor\nCOLUMNS\n"
+                        + " MARK0 'MARKER' 'INTORG'\n"
+                        + " cake profit 5 flour 6\n cake labor 1\n"
+                        + " bread profit 4 flour 4\n bread labor 2\n"
+                        + " MARK1 'MARKER' 'INTEND'\n"
+                        + "RHS\n rhs flour 24 labor 6\nBOUNDS\n UP b cake 10\n UP b bread 10\nENDATA\n";
+        Model m = MpsReader.readString(bakery);
+        check(m.numVars() == 2 && m.numConstrs() == 2, "mps bakery sizes");
+        check(m.objSense == ObjSense.MAXIMIZE, "mps objsense");
+        Result r = Solver.solve(m);
+        check(r.status == Status.OPTIMAL && near(r.objective, 20), "mps bakery solve");
+
+        String ranged =
+                "NAME RNG\nROWS\n N obj\n L row1\n G row2\n E row3\nCOLUMNS\n"
+                        + " x obj 1 row1 1\n x row2 1 row3 1\n y obj 1 row1 1\n y row2 1\n"
+                        + "RHS\n r row1 5 row2 1\n r row3 3\n"
+                        + "RANGES\n r row1 4 row2 2\n r row3 1\n"
+                        + "BOUNDS\n FR b x\n FR b y\nENDATA\n";
+        Model R = MpsReader.readString(ranged);
+        check(R.constraints.get(0).sense == Sense.RANGE, "mps range L");
+        check(near(R.constraints.get(0).rhs, 1) && near(R.constraints.get(0).rhsHi, 5), "mps L range");
+        check(near(R.constraints.get(1).rhs, 1) && near(R.constraints.get(1).rhsHi, 3), "mps G range");
+        check(near(R.constraints.get(2).rhs, 3) && near(R.constraints.get(2).rhsHi, 4), "mps E range");
+    }
+
+    static void testMiplibSmall() {
+        Model p = MpsReader.readFile(examplePath("examples/p0033.mps"));
+        check(p.numVars() == 33 && p.numConstrs() == 16, "p0033 sizes");
+        check(p.numIntegers() == 33, "p0033 integers");
+        Params P = new Params();
+        Result rp = Solver.solve(p, P);
+        check(rp.status == Status.OPTIMAL && near(rp.objective, 3089, 1e-5), "p0033 optimum");
+        check(Solver.checkFeasible(p, rp.x, 1e-5), "p0033 feasible");
+
+        Model f = MpsReader.readFile(examplePath("examples/flugpl.mps"));
+        check(f.numVars() == 18 && f.numConstrs() == 18, "flugpl sizes");
+        Result rf = Solver.solve(f, P);
+        check(rf.status == Status.OPTIMAL && near(rf.objective, 1201500, 1e-5), "flugpl optimum");
+        check(Solver.checkFeasible(f, rf.x, 1e-5), "flugpl feasible");
+    }
+
+    static void testSolutionOutput() {
+        Model m = LpReader.readFile(examplePath("examples/bakery.lp"));
+        Result r = Solver.solve(m);
+        String sol = SolutionIo.toSol(m, r, "bakery.lp");
+        check(sol.contains("<CPLEXSolution") && sol.contains("objectiveValue=\"20"), "sol output");
+        String js = SolutionIo.toJson(m, r, "bakery.lp");
+        check(js.contains("\"status\": \"Optimal\"") && js.contains("\"objective\": 20"), "json output");
+    }
+
     /** 随机纯整数规划，逐点枚举验证。 */
     static void testRandomVsBruteForce(int instances) {
         Random rng = new Random(12345);
@@ -402,6 +476,10 @@ public final class SolverTest {
         testGomoryCutsAreValid();
         testKnapsack();
         testReaderRoundTrip();
+        testRangeConstraints();
+        testMpsReader();
+        testMiplibSmall();
+        testSolutionOutput();
         testRandomVsBruteForce(500);
         System.out.println(passes + " checks passed, " + fails + " failed");
         // 失败时抛异常（而不是 System.exit），这样在 Maven 的 exec:java 里也能正确报错
