@@ -11,15 +11,42 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest, macos-latest, windows-latest]
     steps:
       - uses: actions/checkout@v4
       - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
       - name: Build
-        run: cmake --build build -j 4
+        run: cmake --build build --config Release -j 4
       - name: Test
-        run: ctest --test-dir build --output-on-failure
+        run: ctest --test-dir build -C Release --output-on-failure
+      - name: Install to a staging prefix
+        if: runner.os != 'Windows'
+        run: |
+          cmake --install build --prefix "$PWD/stage"
+          test -x stage/bin/minicplex
+          stage/bin/minicplex --quiet examples/bakery.lp
+          test -f stage/include/solver.hpp
+          test -f stage/include/mps_reader.hpp
+          test -f stage/include/model_io.hpp
+          test -f stage/include/solution_io.hpp
+          test -f stage/lib/cmake/minicplex/minicplexConfig.cmake
+          cmake -S tools/cmake-consumer -B build-consumer -DCMAKE_PREFIX_PATH="$PWD/stage"
+          cmake --build build-consumer --config Release
+          ./build-consumer/minicplex_consumer
+      - name: Install to a staging prefix (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          cmake --install build --prefix "$PWD/stage" --config Release
+          test -f stage/include/solver.hpp
+          test -f stage/include/mps_reader.hpp
+          test -f stage/include/model_io.hpp
+          test -f stage/include/solution_io.hpp
+          test -f stage/lib/cmake/minicplex/minicplexConfig.cmake
+          CLI=$(find stage -name 'minicplex.exe' | head -n 1)
+          test -n "$CLI"
+          "$CLI" --quiet examples/bakery.lp
 
   sanitizers:
     name: AddressSanitizer + UBSan
@@ -91,6 +118,11 @@ jobs:
           java/tutorial/run.sh all > /dev/null   # 练习文件（挖空版）也要能编译
       - name: 构建 + 测试（Maven）
         run: mvn -B -q -f java/pom.xml package
+      - name: Maven 发布元数据齐全
+        run: |
+          mvn -B -q -f java/pom.xml help:evaluate -Dexpression=project.version -DforceStdout | grep -qx 2.0.0
+          mvn -B -q -f java/pom.xml help:evaluate -Dexpression=project.url -DforceStdout | grep -q 'github.com/xudaniel/minicplex'
+          mvn -B -q -f java/pom.xml help:evaluate -Dexpression=project.licenses -DforceStdout | grep -qi MIT
       - name: 构建 C++ 版
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j 4
       - name: 例子输出逐字对比
@@ -125,7 +157,13 @@ jobs:
       - name: 求解器可视化：记录过程不改变计算（节点数、迭代次数和普通求解相同）
         run: python -m unittest discover -s viz -p "test_recorder.py" -v
       - name: 能用 pip 安装
-        run: pip install ./python && cd /tmp && python -c "import minicplex; print(minicplex.__file__)" && minicplex-py --help > /dev/null
+        run: pip install ./python && cd /tmp && python -c "import minicplex; print(minicplex.__file__); assert minicplex.__version__ == '2.0.0'" && minicplex-py --help > /dev/null
+      - name: 能打出 sdist / wheel
+        if: matrix.python == '3.13'
+        run: |
+          python -m pip install build
+          python -m build python
+          python -c "import pathlib; names = [p.name for p in pathlib.Path('python/dist').iterdir()]; assert any(n.endswith('.tar.gz') for n in names) and any(n.endswith('.whl') for n in names), names"
       - name: Python 教程：参考答案全部通过、练习文件和答案同步
         run: |
           python python/tutorial/make_exercises.py --check
@@ -154,3 +192,17 @@ jobs:
           ./build/minicplex_bench fuzz --gap 1e-9 --nodes 200000 --quiet --csv cpp_fuzz.csv
           (cd python && python -m minicplex.bench ../fuzz --gap 1e-9 --nodes 200000 --quiet --csv ../py_fuzz.csv)
           python tools/compare_java_cpp.py cpp_fuzz.csv py_fuzz.csv --strict --label Python
+
+  docker:
+    name: Docker（test + runtime）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build test image
+        run: docker build --target test -t minicplex:test .
+      - name: Build runtime image
+        run: docker build --target runtime -t minicplex:runtime .
+      - name: Smoke-test runtime image
+        run: |
+          docker run --rm minicplex:runtime --help
+          docker run --rm minicplex:runtime /opt/minicplex/examples/bakery.lp --quiet

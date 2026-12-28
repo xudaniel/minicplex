@@ -41,14 +41,16 @@ pip install ./python                                    # 可选：安装后任�
 | 文件 | 内容 |
 |---|---|
 | [`minicplex/model.py`](minicplex/model.py) | `Model`、`Var`、`LinExpr`（运算符重载）、`Constraint`、LP 文件输出 |
-| [`minicplex/lp_reader.py`](minicplex/lp_reader.py) | CPLEX LP 格式读取 |
+| [`minicplex/lp_reader.py`](minicplex/lp_reader.py) | CPLEX LP 格式读取（含双边范围约束） |
+| [`minicplex/mps_reader.py`](minicplex/mps_reader.py) | MPS 格式读取 |
+| [`minicplex/solution_io.py`](minicplex/solution_io.py) | `.sol` 与 JSON 解文件 |
 | [`minicplex/presolve.py`](minicplex/presolve.py) | 界传播、系数收紧 |
 | [`minicplex/lp_engine.py`](minicplex/lp_engine.py) | 有界变量单纯形法（原始 + 对偶）、Gomory 割 |
 | [`minicplex/solver.py`](minicplex/solver.py) | 分支定界、`solve()`、`Params`、`Result` |
 | [`minicplex/jmath.py`](minicplex/jmath.py) | 和 C++ / Java 逐位一致的取整函数 |
 | [`minicplex/__main__.py`](minicplex/__main__.py)、[`bench.py`](minicplex/bench.py) | 命令行求解器、批量求解（CSV 和 C++ 版同格式） |
 | [`examples/`](examples/) | 15 个例子 |
-| [`tests/`](tests/test_solver.py) | 20 个测试：已知答案、Gomory 割有效性、影子价格有限差分、500 道随机题和暴力枚举对拍 |
+| [`tests/`](tests/test_solver.py) | 测试：已知答案、Gomory 割有效性、影子价格有限差分、500 道随机题和暴力枚举对拍、MPS / 范围约束 / 解文件 |
 | [`tutorial/`](tutorial/README.md) | Python 课 |
 
 速度：纯 Python 解释执行，比 C++ 版慢几十倍，教学和中小模型够用（13 个基准模型约 20 秒，C++ 版 0.4 秒）。

@@ -26,7 +26,8 @@ final class CoverCuts {
         List<Cand> cands = new ArrayList<>();
 
         for (Constraint con : M.constraints) {
-            if (con.sense == Sense.EQ || con.coefs.isEmpty()) continue;
+            // RANGE is two-sided, so it is not a single knapsack row.
+            if (con.sense == Sense.EQ || con.sense == Sense.RANGE || con.coefs.isEmpty()) continue;
             double s = (con.sense == Sense.LE) ? 1.0 : -1.0;
             double cap = s * con.rhs;
             List<Item> items = new ArrayList<>();

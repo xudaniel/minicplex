@@ -90,22 +90,31 @@ bool presolve(Model& W, std::vector<double>& lb, std::vector<double>& ub, const 
         kept.reserve(W.constraints.size());
         for (Constraint& c : W.constraints) {
             if (c.coefs.empty()) {
-                const bool ok = (c.sense == Sense::LE && 0 <= c.rhs + feasTol) ||
-                                (c.sense == Sense::GE && 0 >= c.rhs - feasTol) ||
-                                (c.sense == Sense::EQ && std::abs(c.rhs) <= feasTol);
+                double lo = 0.0, hi = 0.0;
+                constraintBounds(c, lo, hi);
+                const bool ok = 0 >= lo - feasTol && 0 <= hi + feasTol;
                 if (!ok) return false;
                 ++st.rowsRemoved;
                 changed = true;
                 continue;
             }
-            const double tol = feasTol * (1.0 + std::abs(c.rhs));
+            double rowLo = 0.0, rowHi = 0.0;
+            constraintBounds(c, rowLo, rowHi);
+            const double scale = std::max(std::abs(rowLo == -INF ? 0.0 : rowLo), std::abs(rowHi == INF ? 0.0 : rowHi));
+            const double tol = feasTol * (1.0 + scale);
             Activity mn = minActivity(c.coefs, lb, ub), mx = maxActivity(c.coefs, lb, ub);
-            const bool le = c.sense != Sense::GE, ge = c.sense != Sense::LE;
-            if (le && mn.asMin() > c.rhs + tol) return false;
-            if (ge && mx.asMax() < c.rhs - tol) return false;
+            const bool le = std::isfinite(rowHi), ge = std::isfinite(rowLo);
+            if (le && mn.asMin() > rowHi + tol) return false;
+            if (ge && mx.asMax() < rowLo - tol) return false;
             // Redundant row?
             if (c.sense == Sense::LE && mx.asMax() <= c.rhs + 1e-9) { ++st.rowsRemoved; changed = true; continue; }
             if (c.sense == Sense::GE && mn.asMin() >= c.rhs - 1e-9) { ++st.rowsRemoved; changed = true; continue; }
+            if (c.sense == Sense::EQ && mn.asMin() >= c.rhs - 1e-9 && mx.asMax() <= c.rhs + 1e-9) {
+                ++st.rowsRemoved; changed = true; continue;
+            }
+            if (c.sense == Sense::RANGE && mn.asMin() >= rowLo - 1e-9 && mx.asMax() <= rowHi + 1e-9) {
+                ++st.rowsRemoved; changed = true; continue;
+            }
 
             // Bound propagation.
             for (const auto& [k, a] : c.coefs) {
@@ -113,14 +122,14 @@ bool presolve(Model& W, std::vector<double>& lb, std::vector<double>& ub, const 
                 if (le) {
                     const double r = rest(mn, a > 0 ? a * lb[k] : a * ub[k]);
                     if (std::isfinite(r)) {
-                        const double v = (c.rhs - r) / a;
+                        const double v = (rowHi - r) / a;
                         changed |= a > 0 ? tightenUb(k, v) : tightenLb(k, v);
                     }
                 }
                 if (ge) {
                     const double r = rest(mx, a > 0 ? a * ub[k] : a * lb[k]);
                     if (std::isfinite(r)) {
-                        const double v = (c.rhs - r) / a;
+                        const double v = (rowLo - r) / a;
                         changed |= a > 0 ? tightenLb(k, v) : tightenUb(k, v);
                     }
                 }
@@ -130,7 +139,7 @@ bool presolve(Model& W, std::vector<double>& lb, std::vector<double>& ub, const 
             }
 
             // Coefficient tightening on binaries (written as  s * row <= s * rhs).
-            if (c.sense != Sense::EQ) {
+            if (c.sense != Sense::EQ && c.sense != Sense::RANGE) {
                 const double s = (c.sense == Sense::LE) ? 1.0 : -1.0;
                 for (auto& [k, a] : c.coefs) {
                     if (!isInt[k] || lb[k] != 0.0 || ub[k] != 1.0) continue;

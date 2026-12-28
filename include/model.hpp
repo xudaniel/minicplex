@@ -16,7 +16,7 @@ namespace mcplex {
 constexpr double INF = std::numeric_limits<double>::infinity();
 
 enum class VarType { Continuous, Integer, Binary };
-enum class Sense { LE, GE, EQ };
+enum class Sense { LE, GE, EQ, RANGE };
 enum class ObjSense { Minimize, Maximize };
 
 // Lightweight handle to a variable inside a Model.
@@ -58,12 +58,24 @@ inline LinExpr operator*(LinExpr a, double s) { return a *= s; }
 inline LinExpr operator*(double s, LinExpr a) { return a *= s; }
 
 // A linear constraint: sum(coefs) <sense> rhs
+// RANGE is two-sided: rhs <= sum(coefs) <= rhsHi  (from LP ranges or MPS RANGES).
 struct Constraint {
     std::string name;
     std::map<int, double> coefs;
     Sense sense = Sense::LE;
     double rhs = 0.0;
+    double rhsHi = INF;
 };
+
+// Lower and upper bounds on the row activity implied by the constraint sense.
+inline void constraintBounds(const Constraint& c, double& lo, double& hi) {
+    switch (c.sense) {
+        case Sense::LE: lo = -INF; hi = c.rhs; break;
+        case Sense::GE: lo = c.rhs; hi = INF; break;
+        case Sense::EQ: lo = hi = c.rhs; break;
+        case Sense::RANGE: lo = c.rhs; hi = c.rhsHi; break;
+    }
+}
 
 inline Constraint makeConstraint(const LinExpr& lhs, Sense s, const LinExpr& rhs) {
     LinExpr d = lhs - rhs;

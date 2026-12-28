@@ -1,11 +1,15 @@
 // Self-contained tests: known LP/MIP answers, the LP reader/writer, and
 // random integer programs checked against brute-force enumeration.
 #include <cmath>
+#include <fstream>
 #include <iostream>
 #include <random>
 #include <sstream>
 
 #include "lp_reader.hpp"
+#include "model_io.hpp"
+#include "mps_reader.hpp"
+#include "solution_io.hpp"
 #include "solver.hpp"
 
 using namespace mcplex;
@@ -401,6 +405,114 @@ End
     CHECK(threw);
 }
 
+static void testRangeConstraints() {
+    Model m = readLPString(
+        "Maximize\n obj: x + y\nSubject To\n cap: -2 <= x + y <= 5\n xy: x - y <= 1\n"
+        "Bounds\n 0 <= x <= 4\n 0 <= y <= 4\nEnd\n");
+    CHECK(m.numConstrs() == 2);
+    CHECK(m.constraints[0].sense == Sense::RANGE);
+    CHECK(near(m.constraints[0].rhs, -2) && near(m.constraints[0].rhsHi, 5));
+    Result r = solve(m);
+    CHECK(r.status == Status::Optimal && near(r.objective, 5));
+    CHECK(checkFeasible(m, r.x));
+
+    std::ostringstream os;
+    m.writeLP(os);
+    Model m2 = readLPString(os.str());
+    CHECK(m2.constraints[0].sense == Sense::RANGE);
+    Result r2 = solve(m2);
+    CHECK(r2.status == Status::Optimal && near(r2.objective, 5));
+
+    Model g = readLPString(
+        "Minimize\n obj: x + y\nSubject To\n c: x + y >= 1 <= 4\nBounds\n x free\n y free\nEnd\n");
+    CHECK(g.constraints[0].sense == Sense::RANGE);
+    CHECK(near(g.constraints[0].rhs, 1) && near(g.constraints[0].rhsHi, 4));
+    Result rg = solve(g);
+    CHECK(rg.status == Status::Optimal && near(rg.objective, 1));
+}
+
+static void testMpsReader() {
+    const char* bakery =
+        "NAME BAKERY\nOBJSENSE\n MAX\nROWS\n N profit\n L flour\n L labor\nCOLUMNS\n"
+        " MARK0 'MARKER' 'INTORG'\n"
+        " cake profit 5 flour 6\n cake labor 1\n"
+        " bread profit 4 flour 4\n bread labor 2\n"
+        " MARK1 'MARKER' 'INTEND'\n"
+        "RHS\n rhs flour 24 labor 6\nBOUNDS\n UP b cake 10\n UP b bread 10\nENDATA\n";
+    Model m = readMPSString(bakery);
+    CHECK(m.numVars() == 2 && m.numConstrs() == 2);
+    CHECK(m.objSense == ObjSense::Maximize);
+    CHECK(m.vars[0].type != VarType::Continuous);
+    Result r = solve(m);
+    CHECK(r.status == Status::Optimal && near(r.objective, 20));
+
+    const char* ranged =
+        "NAME RNG\nROWS\n N obj\n L row1\n G row2\n E row3\nCOLUMNS\n"
+        " x obj 1 row1 1\n x row2 1 row3 1\n y obj 1 row1 1\n y row2 1\n"
+        "RHS\n r row1 5 row2 1\n r row3 3\n"
+        "RANGES\n r row1 4 row2 2\n r row3 1\n"
+        "BOUNDS\n FR b x\n FR b y\nENDATA\n";
+    Model R = readMPSString(ranged);
+    CHECK(R.constraints[0].sense == Sense::RANGE);
+    CHECK(near(R.constraints[0].rhs, 1) && near(R.constraints[0].rhsHi, 5));  // L: 5-4 .. 5
+    CHECK(near(R.constraints[1].rhs, 1) && near(R.constraints[1].rhsHi, 3));  // G: 1 .. 1+2
+    CHECK(near(R.constraints[2].rhs, 3) && near(R.constraints[2].rhsHi, 4));  // E: 3 .. 3+1
+
+    // Fixed-format COLUMNS / RHS (fields in the standard MPS columns).
+    const char* fixed =
+        "NAME          FIX\n"
+        "ROWS\n"
+        " N  COST\n"
+        " L  LIM\n"
+        "COLUMNS\n"
+        "    X1        COST                 1.0   LIM                 1.0\n"
+        "    X2        COST                 2.0   LIM                 1.0\n"
+        "RHS\n"
+        "    RHS       LIM                  1.5\n"
+        "BOUNDS\n"
+        " UP BND       X1                   1.0\n"
+        " UP BND       X2                   1.0\n"
+        "ENDATA\n";
+    Model F = readMPSString(fixed);
+    CHECK(F.numVars() == 2 && F.numConstrs() == 1);
+    CHECK(F.constraints[0].coefs.size() == 2);
+    Result rf = solve(F);
+    CHECK(rf.status == Status::Optimal && near(rf.objective, 0.0));  // minimise, origin is feasible
+}
+
+static void testMiplibSmall() {
+    const std::string root = "examples/";
+    Model p = readMPSFile(root + "p0033.mps");
+    CHECK(p.numVars() == 33 && p.numConstrs() == 16);
+    CHECK(p.numIntegers() == 33);
+    Params P;
+    P.verbose = false;
+    Result rp = solve(p, P);
+    CHECK(rp.status == Status::Optimal && near(rp.objective, 3089, 1e-5));
+    CHECK(checkFeasible(p, rp.x, 1e-5));
+
+    Model f = readMPSFile(root + "flugpl.mps");
+    CHECK(f.numVars() == 18 && f.numConstrs() == 18);
+    Result rf = solve(f, P);
+    CHECK(rf.status == Status::Optimal && near(rf.objective, 1201500, 1e-5));
+    CHECK(checkFeasible(f, rf.x, 1e-5));
+}
+
+static void testSolutionOutput() {
+    Model m = readLPFile("examples/bakery.lp");
+    Params P;
+    P.verbose = false;
+    Result r = solve(m, P);
+    const std::string sol = toSol(m, r, "bakery.lp");
+    CHECK(sol.find("<CPLEXSolution") != std::string::npos);
+    CHECK(sol.find("objectiveValue=\"20") != std::string::npos);
+    CHECK(sol.find("name=\"cake\"") != std::string::npos);
+    const std::string js = toJson(m, r, "bakery.lp");
+    CHECK(js.find("\"status\": \"Optimal\"") != std::string::npos);
+    CHECK(js.find("\"objective\": 20") != std::string::npos);
+    CHECK(js.find("\"name\": \"cake\"") != std::string::npos);
+}
+
 // Random pure-integer programs, verified by enumerating every point.
 static void testRandomVsBruteForce(int instances) {
     std::mt19937 rng(12345);
@@ -468,6 +580,10 @@ int main() {
     testInTreeCutsKeepOptima();
     testKnapsack();
     testReaderRoundTrip();
+    testRangeConstraints();
+    testMpsReader();
+    testMiplibSmall();
+    testSolutionOutput();
     testRandomVsBruteForce(500);
     std::cout << passes << " checks passed, " << fails << " failed\n";
     return fails == 0 ? 0 : 1;

@@ -66,8 +66,7 @@ class LPEngine:
             for k, v in con.coefs.items():
                 A[i * n + k] += v
             s = n + i
-            lb[s] = -INF if con.sense == Sense.LE else con.rhs
-            ub[s] = INF if con.sense == Sense.GE else con.rhs
+            lb[s], ub[s] = con.bounds()
         for j, v in enumerate(M.vars):
             lb[j] = v.lb
             ub[j] = v.ub

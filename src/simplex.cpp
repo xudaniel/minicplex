@@ -49,8 +49,7 @@ LPEngine::LPEngine(const Model& M, double objSign)
         const Constraint& con = M.constraints[i];
         for (const auto& [k, v] : con.coefs) A_[static_cast<size_t>(i) * n_ + k] += v;
         const int s = n_ + i;
-        lb_[s] = (con.sense == Sense::LE) ? -INF : con.rhs;
-        ub_[s] = (con.sense == Sense::GE) ? INF : con.rhs;
+        constraintBounds(con, lb_[s], ub_[s]);
     }
     for (int j = 0; j < n_; ++j) {
         lb_[j] = M.vars[j].lb;
@@ -761,7 +760,8 @@ std::vector<Constraint> coverCuts(const Model& M, const std::vector<double>& lb,
 
     for (int i = 0; i < M.numConstrs(); ++i) {
         const Constraint& con = M.constraints[i];
-        if (con.sense == Sense::EQ || con.coefs.empty()) continue;
+        // RANGE is two-sided, so it is not a single knapsack row.
+        if (con.sense == Sense::EQ || con.sense == Sense::RANGE || con.coefs.empty()) continue;
 
         const double s = (con.sense == Sense::LE) ? 1.0 : -1.0;  // write as <= 
         double cap = s * con.rhs;

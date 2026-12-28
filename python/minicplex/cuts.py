@@ -33,7 +33,8 @@ def cover_cuts(M: Model, lb: Sequence[float], ub: Sequence[float], is_int: Seque
     cands = []  # (pi, rhs, eff)
 
     for con in M.constraints:
-        if con.sense == Sense.EQ or not con.coefs:
+        # RANGE 是双边约束，不是单独的一条背包行
+        if con.sense == Sense.EQ or con.sense == Sense.RANGE or not con.coefs:
             continue
         s = 1.0 if con.sense == Sense.LE else -1.0
         cap = s * con.rhs

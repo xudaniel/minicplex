@@ -2,6 +2,7 @@
 //
 // Supported sections: Minimize/Maximize, Subject To, Bounds,
 // General(s)/Integer(s), Binary/Binaries, End.  Comments start with '\'.
+// Two-sided range constraints such as `-2 <= x + y <= 5` are stored as Sense::RANGE.
 #pragma once
 
 #include <string>

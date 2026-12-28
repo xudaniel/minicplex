@@ -15,6 +15,7 @@
    cmake -S . -B build && cmake --build build -j && ctest --test-dir build
    ```
    也可以在容器里一次跑完 C++ / Java / Python 测试：`docker build --target test .`
+   安装规则：`cmake --install build --prefix /tmp/minicplex-stage`
 2. 求解逻辑有改动时，**Java 版和 Python 版都要同步改**，并确认三边仍然逐步一致：
    ```bash
    java/build.sh

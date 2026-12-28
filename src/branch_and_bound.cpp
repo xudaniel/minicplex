@@ -50,10 +50,10 @@ bool checkFeasible(const Model& M, const std::vector<double>& x, double tol, boo
     for (const auto& c : M.constraints) {
         double lhs = 0.0;
         for (const auto& [k, a] : c.coefs) lhs += a * x[k];
-        const double t = tol * (1.0 + std::abs(c.rhs));
-        if (c.sense == Sense::LE && lhs > c.rhs + t) return false;
-        if (c.sense == Sense::GE && lhs < c.rhs - t) return false;
-        if (c.sense == Sense::EQ && std::abs(lhs - c.rhs) > t) return false;
+        double lo = 0.0, hi = 0.0;
+        constraintBounds(c, lo, hi);
+        const double t = tol * (1.0 + std::max(std::abs(lo == -INF ? 0.0 : lo), std::abs(hi == INF ? 0.0 : hi)));
+        if (lhs < lo - t || lhs > hi + t) return false;
     }
     return true;
 }
