@@ -4,6 +4,9 @@
 
 ## [未发布]
 
+### Docker
+- 新增多阶段 `Dockerfile` 和 `.dockerignore`：`test` 目标在 Ubuntu 24.04 上编译并运行 C++ / Java / Python 测试，`dev` 目标提供交互式开发环境，默认 `runtime` 目标是只含 `minicplex` 命令行的精简镜像
+
 ### 个人项目免责声明
 - 新增中英双语 `DISCLAIMER.md`：个人身份、与 IBM 及其竞争对手无关、个人观点、不是 CPLEX、商标、不提供担保
 - README 中英文版顶部、许可证小节和在线课首页底部都加上了简短声明并链接到完整声明

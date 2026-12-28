@@ -1,0 +1,38 @@
+# VCS, CI, and editor metadata
+.git
+.github
+.gitignore
+.gitattributes
+.idea
+.vscode
+*.swp
+.DS_Store
+
+# Local build artifacts and caches
+build/
+build-*/
+fuzz/
+**/__pycache__/
+**/*.pyc
+**/*.pyo
+**/.pytest_cache/
+target/
+java/build/
+java/tutorial/build/
+python/tutorial/web/_site/
+viz/_site/
+*.lp.out
+/*.lp
+.venv/
+venv/
+.env
+
+# Unrelated learning materials and large documentation assets
+learning/
+docs/
+ABOUT.md
+CHANGELOG.md
+CONTRIBUTING.md
+DISCLAIMER.md
+README.md
+README.zh.md

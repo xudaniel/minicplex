@@ -24,6 +24,7 @@
 
 <p>
 <a href="#30-秒上手"><b>30 秒上手</b></a> ·
+<a href="#docker"><b>Docker</b></a> ·
 <a href="#看它怎么想求解器可视化"><b>看它怎么想</b></a> ·
 <a href="#用大白话讲-minicplex先看这里">大白话原理</a> ·
 <a href="#例子">例子</a> ·
@@ -151,6 +152,19 @@ java/build.sh && java/tutorial/run.sh A01       # 想学 Java？做第一道练�
 python3 python/tutorial/run.py A01              # 想学 Python？做第一道练习（只需要 Python 3.9+，什么都不用装）
 # 连 Python 都不想装？直接打开网页版：https://xudaniel.github.io/minicplex/python/
 # 只想看看求解器怎么算？在浏览器里看：https://xudaniel.github.io/minicplex/viz/?lang=zh
+```
+
+## Docker
+
+多阶段 [`Dockerfile`](Dockerfile) 在 Ubuntu 24.04 上编译 C++ 求解器，也可以在同一个容器里跑完 C++ / Java / Python 测试。
+
+```bash
+docker build --target test -t minicplex:test .      # 编译并运行 C++ / Java / Python 测试
+docker build --target runtime -t minicplex .        # 精简运行镜像（默认目标）
+docker run --rm minicplex /opt/minicplex/examples/bakery.lp
+docker run --rm -v "$PWD:/work:ro" minicplex model.lp
+docker build --target dev -t minicplex:dev .        # 编译器、源码和已编译产物
+docker run --rm -it minicplex:dev
 ```
 
 `examples/bakery.lp` 就是用 CPLEX LP 格式写的一道小题：
@@ -1826,6 +1840,7 @@ cmake -S . -B build-asan -DMINICPLEX_SANITIZE=ON -DCMAKE_BUILD_TYPE=Debug \
 | `python3 -m unittest discover -s python/tests` | Python 版的测试 |
 | `python -m minicplex.bench` + `compare_java_cpp.py --label Python` | 对比 C++ 版和 Python 版的 bench CSV |
 | `tools/compare_examples_py_cpp.sh` | 逐个运行 C++ 和 Python 的例子，逐字对比输出 |
+| `docker build --target test .` | 在 Ubuntu 24.04 容器里编译并运行 C++ / Java / Python 测试 |
 
 对拍示例：
 
@@ -1847,6 +1862,7 @@ GitHub Actions（`.github/workflows/ci.yml`）在每次提交时自动执行：L
 
 ```
 README.md（英文）  README.zh.md  ABOUT.md（关于本项目）  CHANGELOG.md  CONTRIBUTING.md  LICENSE
+Dockerfile  .dockerignore
 docs/      PRD.md / PRD.en.md（产品需求文档，中 / 英）  ortools-comparison.md（与 OR-Tools 对拍记录）
            releases/（发布说明）  assets/（logo 和演示图）
 include/   model.hpp  solver.hpp  lp_reader.hpp
