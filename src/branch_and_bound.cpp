@@ -334,17 +334,26 @@ Result solve(const Model& M, const Params& P) {
     constexpr int kTreeCutRounds = 1;
     constexpr int kMaxLocalCuts = 12;
     int engineLocal = 0;  // local cuts currently loaded in E
+    std::vector<Constraint> engineCuts;  // those cuts; count alone is not enough
+    auto sameCuts = [](const std::vector<Constraint>& a, const std::vector<Constraint>& b) {
+        if (a.size() != b.size()) return false;
+        for (size_t i = 0; i < a.size(); ++i) {
+            if (a[i].rhs != b[i].rhs || a[i].coefs != b[i].coefs) return false;
+        }
+        return true;
+    };
     auto modelWithLocal = [&](const std::vector<Constraint>& local) {
         Model W = KM;
         for (const Constraint& c : local) W.addConstr(c);
         return W;
     };
     auto loadNodeEngine = [&](const Node& nd) {
-        if (static_cast<int>(nd.localCuts.size()) != engineLocal) {
+        if (!sameCuts(nd.localCuts, engineCuts)) {
             cutIters += E.iterations();
             E = detail::LPEngine(modelWithLocal(nd.localCuts), sgn);
             E.setTrace(P.trace);
             engineLocal = static_cast<int>(nd.localCuts.size());
+            engineCuts = nd.localCuts;
         }
         E.setAllColBounds(nd.lb, nd.ub);
         if (!nd.basis.head.empty()) E.loadBasis(nd.basis);
@@ -373,6 +382,7 @@ Result solve(const Model& M, const Params& P) {
         E.setTrace(P.trace);
         E.loadBasis(B, true);
         engineLocal = static_cast<int>(cur.localCuts.size());
+        engineCuts = cur.localCuts;
         const auto cst = E.solve(maxIt, cutoff());
         auto rollback = [&]() {
             cutIters += E.iterations();
@@ -382,6 +392,7 @@ Result solve(const Model& M, const Params& P) {
             E.setTrace(P.trace);
             E.loadBasis(B0, true);
             engineLocal = local0;
+            engineCuts = cur.localCuts;
             if (P.trace) std::printf("[割平面] 节点的界没有改进，撤回这些覆盖割\n");
         };
         if (cst == detail::LPStatus::Infeasible || cst == detail::LPStatus::Cutoff) {

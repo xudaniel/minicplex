@@ -339,6 +339,7 @@ class _Run:
         cut_iters = self.root_cuts()
         self.cut_iters = cut_iters
         self.engine_local = 0
+        self.engine_cuts = []
         self.is_int_col = [False] * nv
         for j in ints:
             self.is_int_col[j] = True
@@ -622,12 +623,21 @@ class _Run:
             W.add_constr(c.copy())
         return W
 
+    def same_cuts(self, a, b) -> bool:
+        if len(a) != len(b):
+            return False
+        for ca, cb in zip(a, b):
+            if ca.rhs != cb.rhs or ca.coefs != cb.coefs:
+                return False
+        return True
+
     def load_node_engine(self, nd: _Node) -> None:
-        if len(nd.local_cuts) != self.engine_local:
+        if not self.same_cuts(nd.local_cuts, self.engine_cuts):
             self.cut_iters += self.E.iterations()
             self.E = lpe.LPEngine(self.model_with_local(nd.local_cuts), self.sgn)
             self.E.set_trace(self.P.trace)
             self.engine_local = len(nd.local_cuts)
+            self.engine_cuts = list(nd.local_cuts)
         self.E.set_all_col_bounds(nd.lb, nd.ub)
         if nd.basis is not None and nd.basis.head:
             self.E.load_basis(nd.basis)
@@ -653,6 +663,7 @@ class _Run:
         self.E.set_trace(P.trace)
         self.E.load_basis(B, True)
         self.engine_local = len(cur.local_cuts)
+        self.engine_cuts = list(cur.local_cuts)
         cst = self.E.solve(self.max_it, self.cutoff())
 
         def rollback() -> None:
@@ -663,6 +674,7 @@ class _Run:
             self.E.set_trace(P.trace)
             self.E.load_basis(B0, True)
             self.engine_local = local0
+            self.engine_cuts = list(cur.local_cuts)
             if P.trace:
                 print("[割平面] 节点的界没有改进，撤回这些覆盖割")
 

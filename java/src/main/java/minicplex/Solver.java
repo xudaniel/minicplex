@@ -124,6 +124,7 @@ public final class Solver {
         int m0;
         long cutIters;
         int engineLocal;
+        List<Constraint> engineCuts = new ArrayList<>();
         boolean[] isIntCol;
         LPEngine E;
         boolean objIntegral = true;
@@ -565,12 +566,21 @@ public final class Solver {
             return W;
         }
 
+        boolean sameCuts(List<Constraint> a, List<Constraint> b) {
+            if (a.size() != b.size()) return false;
+            for (int i = 0; i < a.size(); ++i) {
+                if (a.get(i).rhs != b.get(i).rhs || !a.get(i).coefs.equals(b.get(i).coefs)) return false;
+            }
+            return true;
+        }
+
         void loadNodeEngine(Node nd) {
-            if (nd.localCuts.size() != engineLocal) {
+            if (!sameCuts(nd.localCuts, engineCuts)) {
                 cutIters += E.iterations();
                 E = new LPEngine(modelWithLocal(nd.localCuts), sgn);
                 E.setTrace(P.trace);
                 engineLocal = nd.localCuts.size();
+                engineCuts = new ArrayList<>(nd.localCuts);
             }
             E.setAllColBounds(nd.lb, nd.ub);
             if (nd.basis != null && nd.basis.head.length > 0) E.loadBasis(nd.basis);
@@ -598,6 +608,7 @@ public final class Solver {
             E.setTrace(P.trace);
             E.loadBasis(B, true);
             engineLocal = cur.localCuts.size();
+            engineCuts = new ArrayList<>(cur.localCuts);
             LPEngine.LPStatus cst = E.solve(maxIt, cutoff());
 
             Runnable rollback = () -> {
@@ -608,6 +619,7 @@ public final class Solver {
                 E.setTrace(P.trace);
                 E.loadBasis(B0, true);
                 engineLocal = local0;
+                engineCuts = new ArrayList<>(cur.localCuts);
                 if (P.trace) System.out.println("[割平面] 节点的界没有改进，撤回这些覆盖割");
             };
             Runnable remember = () -> {
