@@ -15,12 +15,18 @@
 from .fmt import g, use_utf8_output
 from .lp_reader import LpParseError, read_file, read_string
 from .model import INF, Constraint, LinExpr, Model, ObjSense, Sense, Var, VarInfo, VarType
+from .model_io import read_model_file
+from .mps_reader import MpsParseError
+from .mps_reader import read_file as read_mps_file
+from .mps_reader import read_string as read_mps_string
+from .solution_io import to_json, to_sol
 from .solver import Branching, Params, Result, Status, check_feasible, eval_objective, solve
 
 __version__ = "2.0.0"
 
 __all__ = [
-    "INF", "Branching", "Constraint", "LinExpr", "LpParseError", "Model", "ObjSense", "Params", "Result",
-    "Sense", "Status", "Var", "VarInfo", "VarType", "check_feasible", "eval_objective", "g", "read_file",
-    "read_string", "solve", "use_utf8_output",
+    "INF", "Branching", "Constraint", "LinExpr", "LpParseError", "Model", "MpsParseError", "ObjSense",
+    "Params", "Result", "Sense", "Status", "Var", "VarInfo", "VarType", "check_feasible", "eval_objective",
+    "g", "read_file", "read_model_file", "read_mps_file", "read_mps_string", "read_string", "solve",
+    "to_json", "to_sol", "use_utf8_output",
 ]

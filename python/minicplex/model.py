@@ -30,10 +30,11 @@ class VarType(Enum):
 
 
 class Sense(Enum):
-    """约束方向：<=、>= 或 =。"""
+    """约束方向：<=、>=、=，或双边范围。"""
     LE = "<="
     GE = ">="
     EQ = "="
+    RANGE = "range"
 
 
 class ObjSense(Enum):
@@ -215,15 +216,19 @@ class LinExpr:
 
 
 class Constraint:
-    """一条线性约束：sum(coefs) (sense) rhs。coefs 是 {变量编号: 系数}，按编号排序。"""
-    __slots__ = ("name", "coefs", "sense", "rhs", "_same")
+    """一条线性约束：sum(coefs) (sense) rhs。coefs 是 {变量编号: 系数}，按编号排序。
+
+    RANGE 是双边约束：rhs <= sum(coefs) <= rhs_hi。
+    """
+    __slots__ = ("name", "coefs", "sense", "rhs", "rhs_hi", "_same")
 
     def __init__(self, coefs: Optional[Dict[int, float]] = None, sense: Sense = Sense.LE,
-                 rhs: float = 0.0, name: str = "") -> None:
+                 rhs: float = 0.0, name: str = "", rhs_hi: float = INF) -> None:
         self.name = name
         self.coefs: Dict[int, float] = dict(sorted(coefs.items())) if coefs else {}
         self.sense = sense
         self.rhs = float(rhs)
+        self.rhs_hi = float(rhs_hi)
         self._same: Optional[bool] = None
 
     def copy(self) -> "Constraint":
@@ -232,7 +237,18 @@ class Constraint:
         c.coefs = dict(self.coefs)
         c.sense = self.sense
         c.rhs = self.rhs
+        c.rhs_hi = self.rhs_hi
         return c
+
+    def bounds(self) -> tuple:
+        """约束方向对应的行活动上下界 (lo, hi)。"""
+        if self.sense == Sense.LE:
+            return -INF, self.rhs
+        if self.sense == Sense.GE:
+            return self.rhs, INF
+        if self.sense == Sense.EQ:
+            return self.rhs, self.rhs
+        return self.rhs, self.rhs_hi
 
     @staticmethod
     def make(lhs: LinExpr, s: Sense, rhs: LinExpr) -> "Constraint":
@@ -377,8 +393,20 @@ class Model:
         out.append("\nSubject To\n")
         for c in self.constraints:
             out.append(f" {c.name}:")
-            self._write_terms(out, c.coefs, 0.0)
-            out.append(f" {c.sense.value} {_num(c.rhs)}\n")
+            if c.sense == Sense.RANGE:
+                out.append(f" {_num(c.rhs)} <= ")
+                tmp: List[str] = []
+                self._write_terms(tmp, c.coefs, 0.0)
+                body = "".join(tmp)
+                if body.startswith(" + "):
+                    body = body[3:]
+                elif body.startswith(" - "):
+                    body = "-" + body[3:]
+                out.append(body)
+                out.append(f" <= {_num(c.rhs_hi)}\n")
+            else:
+                self._write_terms(out, c.coefs, 0.0)
+                out.append(f" {c.sense.value} {_num(c.rhs)}\n")
         out.append("Bounds\n")
         for v in self.vars:
             if _plain_binary(v) or (v.lb == 0.0 and v.ub == INF):

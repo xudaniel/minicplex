@@ -27,6 +27,9 @@ jobs:
           test -x stage/bin/minicplex
           stage/bin/minicplex --quiet examples/bakery.lp
           test -f stage/include/solver.hpp
+          test -f stage/include/mps_reader.hpp
+          test -f stage/include/model_io.hpp
+          test -f stage/include/solution_io.hpp
           test -f stage/lib/cmake/minicplex/minicplexConfig.cmake
           cmake -S tools/cmake-consumer -B build-consumer -DCMAKE_PREFIX_PATH="$PWD/stage"
           cmake --build build-consumer --config Release
@@ -37,6 +40,9 @@ jobs:
         run: |
           cmake --install build --prefix "$PWD/stage" --config Release
           test -f stage/include/solver.hpp
+          test -f stage/include/mps_reader.hpp
+          test -f stage/include/model_io.hpp
+          test -f stage/include/solution_io.hpp
           test -f stage/lib/cmake/minicplex/minicplexConfig.cmake
           CLI=$(find stage -name 'minicplex.exe' | head -n 1)
           test -n "$CLI"

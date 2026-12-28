@@ -1,7 +1,8 @@
 """读取 CPLEX LP 文件格式（常用的一部分）。
 
 支持的段：Minimize/Maximize、Subject To、Bounds、General(s)/Integer(s)、Binary/Binaries、End。
-注释以 '\\' 开头。逐行移植自 Java 版 LpReader.java。
+注释以 '\\' 开头。双边范围约束（如 ``-2 <= x + y <= 5``）存成 Sense.RANGE。
+逐行移植自 Java 版 LpReader.java。
 """
 from __future__ import annotations
 
@@ -202,11 +203,23 @@ class _Parser:
     def is_op(self, op: str, k: int = 0) -> bool:
         return self.peek(k).kind == OP and self.peek(k).s == op
 
+    def is_sense_at(self, k: int) -> bool:
+        return self.is_op("<=", k) or self.is_op(">=", k) or self.is_op("=", k)
+
     def is_sense(self) -> bool:
-        return self.is_op("<=") or self.is_op(">=") or self.is_op("=")
+        return self.is_sense_at(0)
 
     def is_label(self) -> bool:
         return self.peek().kind == ID and self.is_op(":", 1)
+
+    def starts_with_value_then_sense(self) -> bool:
+        """开头是数字界，例如 '-2 <='（不是系数 '-2 x'）。"""
+        k = 0
+        while self.is_op("+", k) or self.is_op("-", k):
+            k += 1
+        if self.peek(k).kind == NUM or (self.peek(k).kind == ID and self.is_inf_word(self.peek(k).s)):
+            return self.is_sense_at(k + 1)
+        return False
 
     @staticmethod
     def is_inf_word(s: str) -> bool:
@@ -271,16 +284,65 @@ class _Parser:
         if not self.at_stop():
             self.fail(f"unexpected token '{self.peek().s}' in objective")
 
+    def add_range(self, expr: LinExpr, lo: float, hi: float, name: str) -> None:
+        if lo > hi:
+            lo, hi = hi, lo
+        c = Constraint()
+        for k, v in expr.terms.items():
+            if v != 0.0:
+                c.coefs[k] = v
+        c.coefs = dict(sorted(c.coefs.items()))
+        c.sense = Sense.RANGE
+        c.rhs = lo - expr.constant
+        c.rhs_hi = hi - expr.constant
+        self.M.add_constr(c, name)
+
+    def add_two_sided(self, expr: LinExpr, s1: Sense, v1: float, s2: Sense, v2: float, name: str) -> None:
+        lo, hi = -INF, INF
+        has_lo = has_hi = False
+        for s, v in ((s1, v1), (s2, v2)):
+            if s == Sense.LE:
+                hi, has_hi = v, True
+            elif s == Sense.GE:
+                lo, has_lo = v, True
+            else:
+                self.fail("equality cannot be combined with another sense")
+        if not has_lo or not has_hi:
+            self.fail("range constraint needs both a lower and an upper bound")
+        self.add_range(expr, lo, hi, name)
+
     def parse_constraints(self) -> None:
         while not self.at_stop():
             name = ""
             if self.is_label():
                 name = self.peek().s
                 self.p += 2
+            if self.starts_with_value_then_sense():  # -2 <= x + y <= 5
+                v1 = self.parse_value()
+                s1 = self.parse_sense()
+                expr = self.parse_expr()
+                if self.is_sense():
+                    s2 = self.parse_sense()
+                    v2 = self.parse_value()
+                    if s1 == Sense.LE and s2 == Sense.LE:
+                        self.add_range(expr, v1, v2, name)
+                    elif s1 == Sense.GE and s2 == Sense.GE:
+                        self.add_range(expr, v2, v1, name)
+                    else:
+                        self.fail("unsupported range constraint")
+                else:
+                    flipped = Sense.GE if s1 == Sense.LE else Sense.LE if s1 == Sense.GE else Sense.EQ
+                    self.M.add_constr(Constraint.make(expr, flipped, LinExpr.const(v1)), name)
+                continue
             lhs = self.parse_expr()
             s = self.parse_sense()
             rhs = self.parse_value()
-            self.M.add_constr(Constraint.make(lhs, s, LinExpr.const(rhs)), name)
+            if self.is_sense():
+                s2 = self.parse_sense()
+                rhs2 = self.parse_value()
+                self.add_two_sided(lhs, s, rhs, s2, rhs2, name)
+            else:
+                self.M.add_constr(Constraint.make(lhs, s, LinExpr.const(rhs)), name)
 
     def set_bound(self, j: int, s: Sense, v: float) -> None:
         vi = self.M.vars[j]

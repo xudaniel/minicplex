@@ -4,6 +4,13 @@
 
 ## [未发布]
 
+### v2.1 文件与输入输出
+- 读取 MPS（自由格式与固定列格式）：`NAME`、`OBJSENSE` / `OBJNAME`、`ROWS`、`COLUMNS`（含 `INTORG` / `INTEND`）、`RHS`、`RANGES`、`BOUNDS`、`ENDATA`；命令行按 `.mps` 扩展名自动选择，也可用 `--mps` / `--lp` 强制指定
+- LP 与 MPS 的双边范围约束（如 `-2 <= x + y <= 5`，以及 MPS `RANGES`）在模型层记为 `Sense::RANGE`
+- 命令行 `--sol FILE` 写出 CPLEX 风格 `.sol`（XML），`--json [FILE]` 写出 JSON 解
+- C++ / Java / Python 同步实现；测试覆盖范围约束、MPS 读写、`.sol` / JSON，以及 MIPLIB 小题 `p0033`（最优 3089）和 `flugpl`（最优 1201500）
+- 求解器可视化把范围约束画成两条边；网站打包脚本把新的 Python 读写模块一并放进 `/viz/`
+
 ### 发布与分发
 - CI 增加 Docker 任务：每次提交构建并验证 `Dockerfile` 的 `test` 与 `runtime` 目标
 - 新增 `.github/workflows/docker-publish.yml`：打 `v*` 标签或发布 GitHub Release 时，把 runtime 镜像以 linux/amd64 和 linux/arm64 推到 `ghcr.io/xudaniel/minicplex`（用 `GITHUB_TOKEN`，不在仓库里创建 tag）

@@ -74,20 +74,21 @@ def run(W: Model, lb: List[float], ub: List[float], is_int: List[bool], st: Stat
         kept: List[Constraint] = []
         for c in W.constraints:
             if not c.coefs:
-                ok = ((c.sense == Sense.LE and 0 <= c.rhs + feas_tol)
-                      or (c.sense == Sense.GE and 0 >= c.rhs - feas_tol)
-                      or (c.sense == Sense.EQ and abs(c.rhs) <= feas_tol))
+                lo, hi = c.bounds()
+                ok = 0 >= lo - feas_tol and 0 <= hi + feas_tol
                 if not ok:
                     return False
                 st.rows_removed += 1
                 changed = True
                 continue
-            tol = feas_tol * (1.0 + abs(c.rhs))
+            row_lo, row_hi = c.bounds()
+            scale = max(abs(0.0 if row_lo == -INF else row_lo), abs(0.0 if row_hi == INF else row_hi))
+            tol = feas_tol * (1.0 + scale)
             mn, mx = _min_activity(c.coefs, lb, ub), _max_activity(c.coefs, lb, ub)
-            le, ge = c.sense != Sense.GE, c.sense != Sense.LE
-            if le and mn.as_min() > c.rhs + tol:
+            le, ge = _finite(row_hi), _finite(row_lo)
+            if le and mn.as_min() > row_hi + tol:
                 return False
-            if ge and mx.as_max() < c.rhs - tol:
+            if ge and mx.as_max() < row_lo - tol:
                 return False
             # 多余的行？
             if c.sense == Sense.LE and mx.as_max() <= c.rhs + 1e-9:
@@ -95,6 +96,14 @@ def run(W: Model, lb: List[float], ub: List[float], is_int: List[bool], st: Stat
                 changed = True
                 continue
             if c.sense == Sense.GE and mn.as_min() >= c.rhs - 1e-9:
+                st.rows_removed += 1
+                changed = True
+                continue
+            if c.sense == Sense.EQ and mn.as_min() >= c.rhs - 1e-9 and mx.as_max() <= c.rhs + 1e-9:
+                st.rows_removed += 1
+                changed = True
+                continue
+            if c.sense == Sense.RANGE and mn.as_min() >= row_lo - 1e-9 and mx.as_max() <= row_hi + 1e-9:
                 st.rows_removed += 1
                 changed = True
                 continue
@@ -106,12 +115,12 @@ def run(W: Model, lb: List[float], ub: List[float], is_int: List[bool], st: Stat
                 if le:
                     r = _rest(mn, a * lb[k] if a > 0 else a * ub[k])
                     if _finite(r):
-                        v = (c.rhs - r) / a
+                        v = (row_hi - r) / a
                         changed |= _tighten_ub(k, v, lb, ub, is_int, st) if a > 0 else _tighten_lb(k, v, lb, ub, is_int, st)
                 if ge:
                     r = _rest(mx, a * ub[k] if a > 0 else a * lb[k])
                     if _finite(r):
-                        v = (c.rhs - r) / a
+                        v = (row_lo - r) / a
                         changed |= _tighten_lb(k, v, lb, ub, is_int, st) if a > 0 else _tighten_ub(k, v, lb, ub, is_int, st)
                 if lb[k] > ub[k] + 1e-6:
                     return False
@@ -119,7 +128,7 @@ def run(W: Model, lb: List[float], ub: List[float], is_int: List[bool], st: Stat
                 mx = _max_activity(c.coefs, lb, ub)
 
             # 0-1 变量的系数收紧（统一写成 s * row <= s * rhs）
-            if c.sense != Sense.EQ:
+            if c.sense != Sense.EQ and c.sense != Sense.RANGE:
                 s = 1.0 if c.sense == Sense.LE else -1.0
                 for k in list(c.coefs):
                     if not is_int[k] or lb[k] != 0.0 or ub[k] != 1.0:

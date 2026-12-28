@@ -39,10 +39,10 @@
 
 </div>
 
-> **Personal project — not affiliated with IBM or any IBM competitor.** minicplex is Daniel Xu's personal research, created in his individual capacity. It is not affiliated with, sponsored, reviewed or endorsed by IBM or any IBM competitor, and does not represent the views of any employer. It uses no internal or confidential company information. CPLEX is a trademark of IBM; minicplex is not CPLEX and only reads and writes its public LP file format. See the full [Disclaimer](DISCLAIMER.md).
+> **Personal project — not affiliated with IBM or any IBM competitor.** minicplex is Daniel Xu's personal research, created in his individual capacity. It is not affiliated with, sponsored, reviewed or endorsed by IBM or any IBM competitor, and does not represent the views of any employer. It uses no internal or confidential company information. CPLEX is a trademark of IBM; minicplex is not CPLEX and only reads its public LP and MPS file formats. See the full [Disclaimer](DISCLAIMER.md).
 
 **minicplex** is a dependency-free LP / MIP solver written in C++17, with line-by-line ports to Java 17 and pure Python. It reads and
-writes CPLEX `.lp` files, offers a Concert-style modelling API and prints a CPLEX-style branch-and-bound log. It
+writes CPLEX `.lp` files, reads MPS files, offers a Concert-style modelling API and prints a CPLEX-style branch-and-bound log. It
 was written to understand solvers like IBM ILOG CPLEX **from the inside**: the code is short and heavily commented,
 and `--trace` shows every simplex pivot, every cut and every branching decision.
 It is also the textbook for a **Java course** and a **Python course** that take complete beginners from their first
@@ -133,7 +133,7 @@ self-grading exercise.
 <td width="50%" valign="top">
 
 **🖥️ Feels like CPLEX**<br>
-Reads and writes CPLEX `.lp` files, prints a CPLEX-style node log, and reports shadow prices for LPs (`--duals`).
+Reads CPLEX `.lp` and MPS files, writes `.lp` / `.sol` / JSON, prints a CPLEX-style node log, and reports shadow prices for LPs (`--duals`).
 
 </td>
 </tr>
@@ -329,11 +329,11 @@ Three ideas carry most of the weight:
 |---|---|
 | Linear programming | Bounded-variable simplex (bounds take no rows): composite phase 1 + primal simplex, plus dual simplex; Dantzig pricing with a switch to Bland's rule on degeneracy; periodic refactorisation from the original matrix to curb round-off |
 | Variable bounds | Lower / upper bounds, free variables, negative bounds, fixed variables |
-| Constraints | `<=`, `>=`, `=`, negative right-hand sides, redundant rows |
+| Constraints | `<=`, `>=`, `=`, two-sided ranges (`-2 <= x + y <= 5`), negative right-hand sides, redundant rows |
 | Integer programming | **Presolve** (bound propagation, big-M tightening on binaries, redundant-row removal) → **root Gomory mixed-integer cuts** → **branch-and-bound**: reliability branching (pseudo-costs + strong-branching initialisation); plunging with warm starts; siblings keep the parent basis; dual-simplex cutoff pruning; rounding heuristic + polishing; bound strengthening for integral objectives |
 | Sensitivity analysis | Shadow prices (duals) and reduced costs for LPs: `Result::duals`, `Result::reducedCosts`, CLI `--duals` |
 | Parameters | Relative and absolute MIP gap, node limit, time limit, LP relaxation only; branching rule, cut rounds, presolve switch |
-| I/O | CPLEX LP format reader (Minimize/Maximize, Subject To, Bounds, General, Binary, End) and writer |
+| I/O | CPLEX LP reader/writer; MPS reader (free/fixed, INTORG/INTEND, RANGES, BOUNDS); `.sol` and JSON solution output |
 | Languages | C++17 (main version), Java 17 and pure Python 3.9+ (line-by-line ports, identical computation path, checked by CI) |
 | Statuses | Optimal, Infeasible, Unbounded, InfeasibleOrUnbounded, NodeLimit, TimeLimit, IterationLimit |
 
@@ -341,8 +341,10 @@ Three ideas carry most of the weight:
 
 ```bash
 ./build/minicplex examples/facility.lp
+./build/minicplex examples/p0033.mps               # MPS is detected by extension
 ./build/minicplex --relax examples/knapsack.lp      # LP relaxation only
 ./build/minicplex --gap 1e-4 --time 10 model.lp     # gap and time limit
+./build/minicplex --sol out.sol --json out.json examples/bakery.lp
 ```
 
 | Option | Meaning |
@@ -356,6 +358,9 @@ Three ideas carry most of the weight:
 | `--all` | Also print variables whose value is 0 |
 | `--duals` | LP only: print each constraint's shadow price and each variable's reduced cost |
 | `--write FILE` | Write the model back out in LP format |
+| `--sol FILE` | Write the solution as CPLEX-style `.sol` (XML) |
+| `--json [FILE]` | Write the solution as JSON (`FILE` omitted: JSON on stdout) |
+| `--lp` / `--mps` | Force the LP or MPS reader (otherwise chosen by `.mps` extension) |
 | `--branch pc\|frac` | Branching rule: `pc` reliability / pseudo-cost (default), `frac` most fractional |
 | `--cuts K` | Rounds of root Gomory cuts (default 2, 0 turns them off) |
 | `--no-presolve` | Turn presolve off |
@@ -690,9 +695,10 @@ image for linux/amd64 and linux/arm64 and pushes it to `ghcr.io/xudaniel/minicpl
 Dockerfile  .dockerignore
 cmake/     minicplexConfig.cmake.in (installed with the library for find_package)
 docs/      PRD.md / PRD.en.md (product requirements)  ortools-comparison.md  releases/  assets/
-include/   model.hpp  solver.hpp  lp_reader.hpp
-src/       simplex.cpp  branch_and_bound.cpp  presolve.cpp  lp_reader.cpp  model.cpp  main.cpp
-examples/  basics/ (01–10)  *.lp  api_demo.cpp  easy1/easy2/hard_* examples
+include/   model.hpp  solver.hpp  lp_reader.hpp  mps_reader.hpp  model_io.hpp  solution_io.hpp
+src/       simplex.cpp  branch_and_bound.cpp  presolve.cpp  lp_reader.cpp  mps_reader.cpp
+           model_io.cpp  solution_io.cpp  model.cpp  main.cpp
+examples/  basics/ (01–10)  *.lp  *.mps  api_demo.cpp  easy1/easy2/hard_* examples
 tools/     gen_random.cpp  bench.cpp  verify_with_highs.py  fuzz_vs_highs.py
            verify_with_ortools.py  fuzz_vs_ortools.py  bench_compare.py
            compare_java_cpp.py  compare_examples_java_cpp.sh  compare_examples_py_cpp.sh
@@ -714,7 +720,7 @@ learning/  hash-fourier/ (unrelated to the solver: SHA-256, FNV-1a, DFT and FFT 
 ## Roadmap
 
 A revised simplex with sparse LU factorisation (models with thousands of rows), cover cuts and cuts inside the
-tree, stronger presolve, and MPS input. See the [PRD](docs/PRD.en.md).
+tree, and stronger presolve. See the [PRD](docs/PRD.en.md).
 
 ## Appendix: other learning materials
 
@@ -745,6 +751,6 @@ python3 itinerary_agent.py --all --lang en
 
 ## Disclaimer and license
 
-minicplex is a personal project by Daniel Xu, not affiliated with or endorsed by IBM or any IBM competitor. CPLEX is a trademark of IBM; minicplex only reads and writes its public LP file format. This is a learning project, not a CPLEX replacement. See the full [Disclaimer](DISCLAIMER.md).
+minicplex is a personal project by Daniel Xu, not affiliated with or endorsed by IBM or any IBM competitor. CPLEX is a trademark of IBM; minicplex only reads its public LP and MPS file formats. This is a learning project, not a CPLEX replacement. See the full [Disclaimer](DISCLAIMER.md).
 
 [MIT](LICENSE). Issues and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).

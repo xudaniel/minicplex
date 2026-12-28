@@ -130,9 +130,19 @@ public final class Model {
         os.append("\nSubject To\n");
         for (Constraint c : constraints) {
             os.append(' ').append(c.name).append(':');
-            writeTerms(os, c.coefs, 0.0);
-            os.append(' ').append(c.sense == Sense.LE ? "<=" : c.sense == Sense.GE ? ">=" : "=")
-              .append(' ').append(num(c.rhs)).append('\n');
+            if (c.sense == Sense.RANGE) {
+                os.append(' ').append(num(c.rhs)).append(" <= ");
+                StringBuilder tmp = new StringBuilder();
+                writeTerms(tmp, c.coefs, 0.0);
+                String body = tmp.toString();
+                if (body.startsWith(" + ")) body = body.substring(3);
+                else if (body.startsWith(" - ")) body = "-" + body.substring(3);
+                os.append(body).append(" <= ").append(num(c.rhsHi)).append('\n');
+            } else {
+                writeTerms(os, c.coefs, 0.0);
+                os.append(' ').append(c.sense == Sense.LE ? "<=" : c.sense == Sense.GE ? ">=" : "=")
+                  .append(' ').append(num(c.rhs)).append('\n');
+            }
         }
         os.append("Bounds\n");
         for (VarInfo v : vars) {

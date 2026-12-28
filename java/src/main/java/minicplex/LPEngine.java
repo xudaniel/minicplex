@@ -86,8 +86,10 @@ final class LPEngine {
             Constraint con = M.constraints.get(i);
             for (Map.Entry<Integer, Double> t : con.coefs.entrySet()) A[i * n + t.getKey()] += t.getValue();
             int s = n + i;
-            lb[s] = (con.sense == Sense.LE) ? -INF : con.rhs;
-            ub[s] = (con.sense == Sense.GE) ? INF : con.rhs;
+            double[] lohi = new double[2];
+            con.bounds(lohi);
+            lb[s] = lohi[0];
+            ub[s] = lohi[1];
         }
         for (int j = 0; j < n; ++j) {
             lb[j] = M.vars.get(j).lb;

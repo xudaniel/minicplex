@@ -109,12 +109,9 @@ def check_feasible(M: Model, x: Sequence[float], tol: float = 1e-6, check_int: b
         lhs = 0.0
         for k, a in c.coefs.items():
             lhs += a * x[k]
-        t = tol * (1.0 + abs(c.rhs))
-        if c.sense == Sense.LE and lhs > c.rhs + t:
-            return False
-        if c.sense == Sense.GE and lhs < c.rhs - t:
-            return False
-        if c.sense == Sense.EQ and abs(lhs - c.rhs) > t:
+        lo, hi = c.bounds()
+        t = tol * (1.0 + max(abs(0.0 if lo == -INF else lo), abs(0.0 if hi == INF else hi)))
+        if lhs < lo - t or lhs > hi + t:
             return False
     return True
 
