@@ -9,7 +9,7 @@
 - LP 与 MPS 的双边范围约束（如 `-2 <= x + y <= 5`，以及 MPS `RANGES`）在模型层记为 `Sense::RANGE`
 - 命令行 `--sol FILE` 写出 CPLEX 风格 `.sol`（XML），`--json [FILE]` 写出 JSON 解
 - C++ / Java / Python 同步实现；测试覆盖范围约束、MPS 读写、`.sol` / JSON，以及 MIPLIB 小题 `p0033`（最优 3089）和 `flugpl`（最优 1201500）
-- 求解器可视化把范围约束画成两条边
+- 求解器可视化把范围约束画成两条边；网站打包脚本把新的 Python 读写模块一并放进 `/viz/`
 
 ### Docker
 - 新增多阶段 `Dockerfile` 和 `.dockerignore`：`test` 目标在 Ubuntu 24.04 上编译并运行 C++ / Java / Python 测试，`dev` 目标提供交互式开发环境，默认 `runtime` 目标是只含 `minicplex` 命令行的精简镜像
