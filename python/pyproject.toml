@@ -4,12 +4,32 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "minicplex"
-version = "2.0"
+version = "2.0.0"
 description = "A tiny, readable LP / MIP solver (simplex, branch and bound, Gomory cuts) in pure Python — a line-by-line port of the C++ minicplex"
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "MIT" }
+authors = [{ name = "Daniel Xu" }]
+keywords = ["linear-programming", "mixed-integer-programming", "simplex", "optimization"]
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Intended Audience :: Education",
+  "Intended Audience :: Science/Research",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Scientific/Engineering :: Mathematics",
+  "Topic :: Education",
+]
 dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/xudaniel/minicplex"
+Repository = "https://github.com/xudaniel/minicplex"
+Documentation = "https://github.com/xudaniel/minicplex/blob/main/python/README.md"
 
 [project.scripts]
 minicplex-py = "minicplex.__main__:main"

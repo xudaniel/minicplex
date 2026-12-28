@@ -148,6 +148,7 @@ git clone https://github.com/xudaniel/minicplex.git && cd minicplex
 cmake -S . -B build && cmake --build build -j
 ./build/minicplex examples/bakery.lp            # 解一道面包店整数规划
 ./build/minicplex examples/bakery.lp --trace    # 看它一步一步怎么算
+cmake --install build --prefix "$HOME/.local"   # 可选：安装命令行、库和头文件
 java/build.sh && java/tutorial/run.sh A01       # 想学 Java？做第一道练习（只需要 JDK 17+）
 python3 python/tutorial/run.py A01              # 想学 Python？做第一道练习（只需要 Python 3.9+，什么都不用装）
 # 连 Python 都不想装？直接打开网页版：https://xudaniel.github.io/minicplex/python/
@@ -165,6 +166,14 @@ docker run --rm minicplex /opt/minicplex/examples/bakery.lp
 docker run --rm -v "$PWD:/work:ro" minicplex model.lp
 docker build --target dev -t minicplex:dev .        # 编译器、源码和已编译产物
 docker run --rm -it minicplex:dev
+```
+
+发布用的运行镜像（linux/amd64 和 linux/arm64）在 GitHub Container Registry：
+
+```bash
+docker pull ghcr.io/xudaniel/minicplex:2.0.0
+docker run --rm ghcr.io/xudaniel/minicplex:2.0.0 /opt/minicplex/examples/bakery.lp
+docker pull ghcr.io/xudaniel/minicplex:latest
 ```
 
 `examples/bakery.lp` 就是用 CPLEX LP 格式写的一道小题：
@@ -396,7 +405,10 @@ flowchart TD
 cmake -S . -B build
 cmake --build build -j
 ctest --test-dir build          # 或 ./build/minicplex_tests
+cmake --install build --prefix "$HOME/.local"   # 安装 minicplex、libminicplex_lib 和头文件
 ```
+
+安装后，其他 CMake 项目可以 `find_package(minicplex REQUIRED)`，再链接 `minicplex::minicplex_lib`。Windows 上同样用 CMake 配置、编译和测试（Visual Studio 生成器需要加 `--config Release`）。
 
 ## 命令行用法
 
@@ -1855,14 +1867,17 @@ python3 tools/fuzz_vs_ortools.py fuzz fuzz/ours.csv   # 第二个标准答案
 
 **HiGHS 自己也会出错**：极少数题目上 HiGHS 的预处理会内部报错（返回“其他”状态，例如种子 18 的第 311 题，一道很容易手算出不可行的小题）。`tools/fuzz_vs_highs.py` 遇到这种情况会关掉 HiGHS 预处理重解，还不行就逐点暴力枚举当裁判。
 
-GitHub Actions（`.github/workflows/ci.yml`）在每次提交时自动执行：Linux / macOS 编译与测试、Sanitizer 测试、
+GitHub Actions（`.github/workflows/ci.yml`）在每次提交时自动执行：Linux / macOS / Windows 编译与测试、把安装结果装进临时前缀、
+构建 Docker 的 `test` 和 `runtime` 镜像、Sanitizer 测试、
 500 道随机题与 HiGHS 对拍（每次换随机种子）、基准测试与基线对比、Java 版（JDK 17 / 21）和 Python 版（3.9 / 3.13）测试并与 C++ 版逐题逐步对比，两门课的参考答案全部通过。
+打上 `v*` 标签（或发布 GitHub Release）后，`.github/workflows/docker-publish.yml` 会构建 linux/amd64 与 linux/arm64 的 runtime 镜像并推到 `ghcr.io/xudaniel/minicplex`。
 
 ## 目录结构
 
 ```
 README.md（英文）  README.zh.md  ABOUT.md（关于本项目）  CHANGELOG.md  CONTRIBUTING.md  LICENSE
 Dockerfile  .dockerignore
+cmake/     minicplexConfig.cmake.in（随库安装，供 find_package 使用）
 docs/      PRD.md / PRD.en.md（产品需求文档，中 / 英）  ortools-comparison.md（与 OR-Tools 对拍记录）
            releases/（发布说明）  assets/（logo 和演示图）
 include/   model.hpp  solver.hpp  lp_reader.hpp

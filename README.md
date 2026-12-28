@@ -151,6 +151,7 @@ cmake -S . -B build && cmake --build build -j
 ./build/minicplex examples/bakery.lp            # solve a small bakery MIP
 ./build/minicplex examples/bakery.lp --trace    # watch it, step by step
 ctest --test-dir build                          # run the test suite
+cmake --install build --prefix "$HOME/.local"   # optional: install the CLI, library, and headers
 java/build.sh && java/tutorial/run.sh A01       # learning Java? run the first exercise (JDK 17+ only)
 python3 python/tutorial/en/run.py A01           # learning Python? first exercise (Python 3.9+, nothing to install)
 # or skip installing Python altogether: https://xudaniel.github.io/minicplex/python/
@@ -168,6 +169,14 @@ docker run --rm minicplex /opt/minicplex/examples/bakery.lp
 docker run --rm -v "$PWD:/work:ro" minicplex model.lp
 docker build --target dev -t minicplex:dev .        # compilers, sources, and built artifacts
 docker run --rm -it minicplex:dev
+```
+
+Published runtime images (linux/amd64 and linux/arm64) live on GitHub Container Registry:
+
+```bash
+docker pull ghcr.io/xudaniel/minicplex:2.0.0
+docker run --rm ghcr.io/xudaniel/minicplex:2.0.0 /opt/minicplex/examples/bakery.lp
+docker pull ghcr.io/xudaniel/minicplex:latest
 ```
 
 `examples/bakery.lp` is a tiny model in CPLEX LP format: a bakery makes cakes (profit 5) and loaves of bread
@@ -668,14 +677,18 @@ already. Fuzzing has met this once in about 6,000 models.
 python3 tools/fuzz_vs_highs.py fuzz fuzz/ours.csv
 ```
 
-GitHub Actions runs on every commit: build and test on Linux and macOS, the sanitizer build, 500 fresh random models
-against HiGHS, the benchmark comparison, and the Java (JDK 17 and 21) and Python (3.9 and 3.13) jobs with the
-step-by-step comparison against C++ and both courses' reference solutions. See [CONTRIBUTING.md](CONTRIBUTING.md) for the checklist.
+GitHub Actions runs on every commit: build and test on Linux, macOS, and Windows, `cmake --install` into a staging
+prefix, the Docker `test` and `runtime` images, the sanitizer build, 500 fresh random models against HiGHS, the
+benchmark comparison, and the Java (JDK 17 and 21) and Python (3.9 and 3.13) jobs with the step-by-step comparison
+against C++ and both courses' reference solutions. Tagging `v*` (or publishing a GitHub Release) builds the runtime
+image for linux/amd64 and linux/arm64 and pushes it to `ghcr.io/xudaniel/minicplex`. See
+[CONTRIBUTING.md](CONTRIBUTING.md) for the checklist.
 
 ## Repository layout
 
 ```
 Dockerfile  .dockerignore
+cmake/     minicplexConfig.cmake.in (installed with the library for find_package)
 docs/      PRD.md / PRD.en.md (product requirements)  ortools-comparison.md  releases/  assets/
 include/   model.hpp  solver.hpp  lp_reader.hpp
 src/       simplex.cpp  branch_and_bound.cpp  presolve.cpp  lp_reader.cpp  model.cpp  main.cpp
