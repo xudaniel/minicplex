@@ -11,6 +11,13 @@
 - C++ / Java / Python 同步实现；测试覆盖范围约束、MPS 读写、`.sol` / JSON，以及 MIPLIB 小题 `p0033`（最优 3089）和 `flugpl`（最优 1201500）
 - 求解器可视化把范围约束画成两条边；网站打包脚本把新的 Python 读写模块一并放进 `/viz/`
 
+### 发布与分发
+- CI 增加 Docker 任务：每次提交构建并验证 `Dockerfile` 的 `test` 与 `runtime` 目标
+- 新增 `.github/workflows/docker-publish.yml`：打 `v*` 标签或发布 GitHub Release 时，把 runtime 镜像以 linux/amd64 和 linux/arm64 推到 `ghcr.io/xudaniel/minicplex`（用 `GITHUB_TOKEN`，不在仓库里创建 tag）
+- `CMakeLists.txt` 增加 `install()`：安装 `minicplex`、`minicplex_lib`、公开头文件和 `find_package(minicplex)` 配置
+- CI 增加 Windows 编译与测试；MSVC 使用 `/utf-8`
+- Python 包版本与 `__version__` 改为 `2.0.0`，并补上 classifiers / URL；Java `pom.xml` 补上许可证、SCM 和项目 URL
+
 ### Docker
 - 新增多阶段 `Dockerfile` 和 `.dockerignore`：`test` 目标在 Ubuntu 24.04 上编译并运行 C++ / Java / Python 测试，`dev` 目标提供交互式开发环境，默认 `runtime` 目标是只含 `minicplex` 命令行的精简镜像
 

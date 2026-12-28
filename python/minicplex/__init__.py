@@ -22,7 +22,7 @@ from .mps_reader import read_string as read_mps_string
 from .solution_io import to_json, to_sol
 from .solver import Branching, Params, Result, Status, check_feasible, eval_objective, solve
 
-__version__ = "2.0"
+__version__ = "2.0.0"
 
 __all__ = [
     "INF", "Branching", "Constraint", "LinExpr", "LpParseError", "Model", "MpsParseError", "ObjSense",
