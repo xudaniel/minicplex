@@ -10,7 +10,29 @@
   <version>2.0.0</version>
   <packaging>jar</packaging>
   <name>minicplex (Java)</name>
-  <description>一个迷你 CPLEX：线性规划 + 混合整数规划求解器（C++ 版的逐行移植）</description>
+  <description>A tiny CPLEX-style LP / MIP solver: a line-by-line Java port of the C++ minicplex</description>
+  <url>https://github.com/xudaniel/minicplex</url>
+
+  <licenses>
+    <license>
+      <name>MIT License</name>
+      <url>https://opensource.org/licenses/MIT</url>
+      <distribution>repo</distribution>
+    </license>
+  </licenses>
+
+  <developers>
+    <developer>
+      <name>Daniel Xu</name>
+    </developer>
+  </developers>
+
+  <scm>
+    <connection>scm:git:https://github.com/xudaniel/minicplex.git</connection>
+    <developerConnection>scm:git:https://github.com/xudaniel/minicplex.git</developerConnection>
+    <url>https://github.com/xudaniel/minicplex</url>
+    <tag>HEAD</tag>
+  </scm>
 
   <properties>
     <maven.compiler.release>17</maven.compiler.release>
@@ -19,6 +41,14 @@
 
   <build>
     <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <version>3.13.0</version>
+        <configuration>
+          <release>17</release>
+        </configuration>
+      </plugin>
       <!-- 把 examples/ 也当作源码编译进 jar -->
       <plugin>
         <groupId>org.codehaus.mojo</groupId>

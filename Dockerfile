@@ -43,6 +43,7 @@ COPY . .
 
 RUN cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
  && cmake --build build -j"$(nproc)" \
+ && cmake --install build --prefix /opt/minicplex-install --component runtime \
  && java/build.sh --no-test
 
 # ---------------------------------------------------------------------------
@@ -84,7 +85,11 @@ RUN useradd --system --create-home --home-dir /home/minicplex --shell /usr/sbin/
  && mkdir -p /work \
  && chown minicplex:minicplex /work
 
-COPY --from=build /src/build/minicplex /usr/local/bin/minicplex
+LABEL org.opencontainers.image.source="https://github.com/xudaniel/minicplex" \
+      org.opencontainers.image.description="A tiny, readable LP / MIP solver" \
+      org.opencontainers.image.licenses="MIT"
+
+COPY --from=build /opt/minicplex-install/bin/minicplex /usr/local/bin/minicplex
 COPY examples /opt/minicplex/examples
 
 USER minicplex
