@@ -24,6 +24,7 @@
 
 <p>
 <a href="#quick-start"><b>Quick start</b></a> ·
+<a href="#docker"><b>Docker</b></a> ·
 <a href="#watch-it-think"><b>Watch it think</b></a> ·
 <a href="#how-it-works">How it works</a> ·
 <a href="#examples">Examples</a> ·
@@ -154,6 +155,19 @@ java/build.sh && java/tutorial/run.sh A01       # learning Java? run the first e
 python3 python/tutorial/en/run.py A01           # learning Python? first exercise (Python 3.9+, nothing to install)
 # or skip installing Python altogether: https://xudaniel.github.io/minicplex/python/
 # or just watch the solver work, in the browser: https://xudaniel.github.io/minicplex/viz/
+```
+
+## Docker
+
+A multi-stage [`Dockerfile`](Dockerfile) builds the C++ solver on Ubuntu 24.04 and can also run the C++, Java, and Python test suites in one container.
+
+```bash
+docker build --target test -t minicplex:test .      # compile + run C++ / Java / Python tests
+docker build --target runtime -t minicplex .        # slim runtime image (default target)
+docker run --rm minicplex /opt/minicplex/examples/bakery.lp
+docker run --rm -v "$PWD:/work:ro" minicplex model.lp
+docker build --target dev -t minicplex:dev .        # compilers, sources, and built artifacts
+docker run --rm -it minicplex:dev
 ```
 
 `examples/bakery.lp` is a tiny model in CPLEX LP format: a bakery makes cakes (profit 5) and loaves of bread
@@ -646,6 +660,7 @@ already. Fuzzing has met this once in about 6,000 models.
 | `tools/compare_examples_java_cpp.sh` | Run both sets of examples and diff their output |
 | `python3 -m unittest discover -s python/tests` | The Python version's tests |
 | `tools/compare_examples_py_cpp.sh` | Run the C++ and Python examples and diff their output (use `compare_java_cpp.py --label Python` for CSVs) |
+| `docker build --target test .` | Build and run the C++ / Java / Python test suites in Ubuntu 24.04 |
 
 ```bash
 ./build/minicplex_gen --kind mixed --count 400 --seed 1 --out fuzz
@@ -660,6 +675,7 @@ step-by-step comparison against C++ and both courses' reference solutions. See [
 ## Repository layout
 
 ```
+Dockerfile  .dockerignore
 docs/      PRD.md / PRD.en.md (product requirements)  ortools-comparison.md  releases/  assets/
 include/   model.hpp  solver.hpp  lp_reader.hpp
 src/       simplex.cpp  branch_and_bound.cpp  presolve.cpp  lp_reader.cpp  model.cpp  main.cpp
