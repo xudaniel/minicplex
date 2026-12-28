@@ -213,6 +213,87 @@ static void testGomoryCutsAreValid() {
     CHECK(allValid);
 }
 
+static void testCoverCutsAreValid() {
+    // Cover cuts from binary knapsack rows must never cut off an integer-feasible point.
+    // Includes <= rows, >= rows (complemented), and rows with negative coefficients.
+    std::mt19937 rng(2026);
+    auto ri = [&](int a, int b) { return std::uniform_int_distribution<int>(a, b)(rng); };
+    int checked = 0, cutsSeen = 0;
+    bool allValid = true;
+    for (int t = 0; t < 120; ++t) {
+        Model M;
+        const int n = 6;
+        for (int j = 0; j < n; ++j) M.addVar(0, 1, VarType::Binary);
+        for (int i = 0; i < 3; ++i) {
+            LinExpr e;
+            int wsum = 0;
+            for (int j = 0; j < n; ++j) {
+                int a = ri(1, 7);
+                if (ri(0, 4) == 0) a = -a;  // some complemented items
+                e += a * Var{j};
+                wsum += std::abs(a);
+            }
+            const int b = ri(3, std::max(4, wsum - 2));
+            if (ri(0, 1) == 0) M.addConstr(e <= b);
+            else M.addConstr(e >= -b);  // same knapsack after multiplying by -1, plus a shift
+        }
+        LinExpr obj;
+        for (int j = 0; j < n; ++j) obj += ri(1, 9) * Var{j};
+        M.setObjective(obj, ObjSense::Maximize);
+        detail::LPEngine E(M, -1.0);
+        if (E.solve(10000) != detail::LPStatus::Optimal) continue;
+        std::vector<double> lb(n, 0.0), ub(n, 1.0), x = E.colValues();
+        auto cuts = detail::coverCuts(M, lb, ub, std::vector<char>(n, 1), x, 20);
+        cutsSeen += static_cast<int>(cuts.size());
+        std::vector<double> p(n);
+        for (int mask = 0; mask < (1 << n); ++mask) {
+            for (int j = 0; j < n; ++j) p[j] = (mask >> j) & 1;
+            if (!checkFeasible(M, p)) continue;
+            ++checked;
+            for (const auto& c : cuts) {
+                double act = 0;
+                for (const auto& [j, v] : c.coefs) act += v * p[j];
+                if (act < c.rhs - 1e-7) allValid = false;
+            }
+        }
+    }
+    std::cout << "  cover: " << cutsSeen << " cuts checked against " << checked << " integer points\n";
+    CHECK(cutsSeen > 20);
+    CHECK(allValid);
+}
+
+static void testInTreeCutsKeepOptima() {
+    // In-tree cuts must not cut off the optimal integer solution.
+    std::mt19937 rng(99);
+    auto ri = [&](int a, int b) { return std::uniform_int_distribution<int>(a, b)(rng); };
+    int agree = 0;
+    const int instances = 40;
+    for (int t = 0; t < instances; ++t) {
+        Model M;
+        const int n = 8;
+        for (int j = 0; j < n; ++j) M.addVar(0, 1, VarType::Binary);
+        for (int i = 0; i < 3; ++i) {
+            LinExpr e;
+            for (int j = 0; j < n; ++j) e += ri(1, 9) * Var{j};
+            M.addConstr(e <= ri(8, 20));
+        }
+        LinExpr obj;
+        for (int j = 0; j < n; ++j) obj += ri(1, 9) * Var{j};
+        M.setObjective(obj, ObjSense::Maximize);
+        Params off, on;
+        off.cutRounds = 0;
+        on.cutRounds = 2;
+        Result a = solve(M, off), b = solve(M, on);
+        if (a.status == Status::Optimal && b.status == Status::Optimal && near(a.objective, b.objective) &&
+            checkFeasible(M, b.x))
+            ++agree;
+        else
+            std::cerr << "  in-tree cut mismatch on instance " << t << "\n";
+    }
+    std::cout << "  in-tree cuts: " << agree << "/" << instances << " match the no-cut optimum\n";
+    CHECK(agree == instances);
+}
+
 static void testShadowPrices() {
     // Bakery LP: by hand, flour is worth 0.75 per kg and labour 0.5 per hour.
     Model m;
@@ -495,6 +576,8 @@ int main() {
     testShadowPrices();
     testPresolve();
     testGomoryCutsAreValid();
+    testCoverCutsAreValid();
+    testInTreeCutsKeepOptima();
     testKnapsack();
     testReaderRoundTrip();
     testRangeConstraints();

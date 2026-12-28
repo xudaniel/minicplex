@@ -29,7 +29,7 @@ enum class Branching {
 struct Params {
     bool relaxIntegrality = false;  // solve the LP relaxation only
     Branching branching = Branching::PseudoCost;
-    int cutRounds = 2;              // rounds of root Gomory cuts (0 = off)
+    int cutRounds = 2;              // rounds of root cuts, Gomory + cover (0 = off; also disables in-tree cuts)
     bool presolve = true;           // bound propagation + coefficient tightening
     double intTol = 1e-6;           // integrality tolerance (CPLEX EpInt)
     double mipGap = 1e-6;           // relative MIP gap (CPLEX EpGap)
@@ -55,7 +55,7 @@ struct Result {
     std::vector<double> reducedCosts;  // reduced cost of each variable (0 for basic variables)
     long nodes = 0;
     long lpIterations = 0;
-    int cuts = 0;                   // Gomory cuts kept after the root cut loop
+    int cuts = 0;                   // cutting planes kept (root Gomory/cover, plus in-tree cover cuts)
     double seconds = 0.0;
 };
 
@@ -171,6 +171,13 @@ struct PresolveStats {
 // rows. Variables are never removed. Returns false if infeasibility is proven.
 bool presolve(Model& model, std::vector<double>& lb, std::vector<double>& ub, const std::vector<char>& isInt,
               PresolveStats& stats);
+
+// Minimal / lifted cover cuts for binary knapsack rows of M.
+// lb/ub must be the global (presolved) bounds so every returned cut is valid
+// for the original MIP. x is the LP point used for separation. Cuts are
+// returned in >= form, sorted by efficacy and filtered like Gomory cuts.
+std::vector<Constraint> coverCuts(const Model& M, const std::vector<double>& lb, const std::vector<double>& ub,
+                                  const std::vector<char>& isInt, const std::vector<double>& x, int maxCuts);
 
 // Convenience wrapper: solve one LP from scratch.
 LPResult lpMin(const Model& model, const std::vector<double>& lb, const std::vector<double>& ub,

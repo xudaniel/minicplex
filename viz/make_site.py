@@ -24,7 +24,7 @@ import shutil
 
 HERE = pathlib.Path(__file__).resolve().parent
 REPO = HERE.parent
-SOLVER = ["__init__.py", "fmt.py", "jmath.py", "lp_engine.py", "lp_reader.py", "model.py", "model_io.py",
+SOLVER = ["__init__.py", "cuts.py", "fmt.py", "jmath.py", "lp_engine.py", "lp_reader.py", "model.py", "model_io.py",
           "mps_reader.py", "presolve.py", "solution_io.py", "solver.py"]
 PAGE = ["index.html", "app.js", "app.css", "presets.json"]
 PYODIDE_FILES = ["pyodide.mjs", "pyodide.asm.mjs", "pyodide.asm.wasm", "python_stdlib.zip", "pyodide-lock.json"]

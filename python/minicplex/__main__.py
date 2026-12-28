@@ -23,7 +23,7 @@ USAGE = """usage: minicplex [options] model.lp|model.mps
   --lp            read the input as CPLEX LP format
   --mps           read the input as MPS format
   --branch R      branching rule: pc (pseudo-cost, default) | frac (most fractional)
-  --cuts K        rounds of root Gomory cuts (default 2, 0 = off)
+  --cuts K        rounds of root cuts, Gomory + cover (default 2, 0 = off)
   --no-presolve   skip presolve
   --trace         print every simplex pivot and branching decision (for learning)"""
 

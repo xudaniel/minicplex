@@ -435,7 +435,7 @@ cmake --install build --prefix "$HOME/.local"   # 安装 minicplex、libminicple
 | `--json [FILE]` | 把解写成 JSON（省略 `FILE` 时输出到标准输出） |
 | `--lp` / `--mps` | 强制按 LP 或 MPS 读取（否则看 `.mps` 扩展名） |
 | `--branch pc\|frac` | 分支规则：`pc` 可靠性 / 伪成本分支（默认），`frac` 最分数变量 |
-| `--cuts K` | 根节点 Gomory 割的轮数（默认 2，0 为关闭） |
+| `--cuts K` | 根节点割平面的轮数，含 Gomory 割和覆盖割（默认 2，0 为关闭，同时关闭树内割） |
 | `--no-presolve` | 关闭预处理 |
 | `--trace` | 打印每一次换基和每一个分支决定（学习用，见[代码解析](#代码解析)） |
 

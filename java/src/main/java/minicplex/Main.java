@@ -28,7 +28,7 @@ public final class Main {
                 + "  --lp            read the input as CPLEX LP format\n"
                 + "  --mps           read the input as MPS format\n"
                 + "  --branch R      branching rule: pc (pseudo-cost, default) | frac (most fractional)\n"
-                + "  --cuts K        rounds of root Gomory cuts (default 2, 0 = off)\n"
+                + "  --cuts K        rounds of root cuts, Gomory + cover (default 2, 0 = off)\n"
                 + "  --no-presolve   skip presolve\n"
                 + "  --trace         print every simplex pivot and branching decision (for learning)");
     }

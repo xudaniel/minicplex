@@ -17,7 +17,7 @@ from minicplex import (INF, Branching, Constraint, LinExpr, LpParseError, Model,
                        Var, VarType, check_feasible, eval_objective, read_string, solve, to_json, to_sol)
 from minicplex.lp_reader import read_file as read_lp_file  # noqa: E402
 from minicplex.mps_reader import read_file as read_mps_file, read_string as read_mps_string  # noqa: E402
-from minicplex import lp_engine, presolve  # noqa: E402
+from minicplex import cuts, lp_engine, presolve  # noqa: E402
 
 
 def near(a, b, t=1e-6):
@@ -192,6 +192,66 @@ class Cuts(unittest.TestCase):
                     self.assertGreaterEqual(act, c.rhs - 1e-7, "a Gomory cut removed an integer point")
         self.assertGreater(cuts_seen, 50)
         print(f"\n  gomory: {cuts_seen} cuts checked against {checked} integer points", end=" ")
+
+    def test_cover_cuts_are_valid(self):
+        """覆盖割绝不能切掉任何整数可行点（含 >= 行和负系数）。"""
+        rng = random.Random(2026)
+        checked = cuts_seen = 0
+        n = 6
+        for _ in range(120):
+            M = Model()
+            for _j in range(n):
+                M.add_var(0, 1, VarType.BINARY)
+            for _i in range(3):
+                e = LinExpr()
+                wsum = 0
+                for j in range(n):
+                    a = rng.randint(1, 7)
+                    if rng.randint(0, 4) == 0:
+                        a = -a
+                    e = e + a * Var(j)
+                    wsum += abs(a)
+                b = rng.randint(3, max(4, wsum - 2))
+                if rng.randint(0, 1) == 0:
+                    M.add_constr(e <= b)
+                else:
+                    M.add_constr(e >= -b)
+            M.set_objective(sum((rng.randint(1, 9) * Var(j) for j in range(n)), LinExpr()), ObjSense.MAXIMIZE)
+            E = lp_engine.LPEngine(M, -1.0)
+            if E.solve(10000) != lp_engine.OPTIMAL:
+                continue
+            got = cuts.cover_cuts(M, [0.0] * n, [1.0] * n, [True] * n, E.col_values(), 20)
+            cuts_seen += len(got)
+            for bits in itertools.product((0, 1), repeat=n):
+                p = [float(v) for v in bits]
+                if not check_feasible(M, p):
+                    continue
+                checked += 1
+                for c in got:
+                    act = sum(a * p[k] for k, a in c.coefs.items())
+                    self.assertGreaterEqual(act, c.rhs - 1e-7, "a cover cut removed an integer point")
+        self.assertGreater(cuts_seen, 20)
+        print(f"\n  cover: {cuts_seen} cuts checked against {checked} integer points", end=" ")
+
+    def test_in_tree_cuts_keep_optima(self):
+        """树内割不能切掉最优整数解。"""
+        rng = random.Random(99)
+        agree = 0
+        instances = 40
+        for t in range(instances):
+            M = Model()
+            n = 8
+            for _j in range(n):
+                M.add_var(0, 1, VarType.BINARY)
+            for _i in range(3):
+                M.add_constr(sum((rng.randint(1, 9) * Var(j) for j in range(n)), LinExpr()) <= rng.randint(8, 20))
+            M.set_objective(sum((rng.randint(1, 9) * Var(j) for j in range(n)), LinExpr()), ObjSense.MAXIMIZE)
+            off = solve(M, Params(cut_rounds=0))
+            on = solve(M, Params(cut_rounds=2))
+            if (off.status == Status.OPTIMAL and on.status == Status.OPTIMAL and near(off.objective, on.objective)
+                    and check_feasible(M, on.x)):
+                agree += 1
+        self.assertEqual(agree, instances)
 
 
 class ShadowPrices(unittest.TestCase):

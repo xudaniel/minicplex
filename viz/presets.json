@@ -78,8 +78,8 @@
       "zh": "木工坊：一棵真正的搜索树"
     },
     "blurb": {
-      "en": "The LP optimum (3.44 tables, 1.47 chairs) is far from any whole-number point, so the search goes several levels deep. Watch nodes get pruned once a good plan is known.",
-      "zh": "LP 最优解（3.44 张桌子、1.47 把椅子）离整数点很远，搜索要往下好几层。注意找到一个好方案之后，很多节点被直接剪掉。"
+      "en": "The LP optimum (3.44 tables, 1.47 chairs) is far from any whole-number point. Cover and Gomory cuts tighten the root, and a short search finishes the job.",
+      "zh": "LP 最优解（3.44 张桌子、1.47 把椅子）离整数点很远。覆盖割和 Gomory 割先收紧根节点，再经过很短的搜索就结束。"
     },
     "options": {
       "presolve": true,
@@ -89,8 +89,8 @@
     },
     "expect": {
       "status": "Optimal",
-      "nodes": 11,
-      "iterations": 21,
+      "nodes": 3,
+      "iterations": 13,
       "objective": 36.0
     },
     "lp": "\\ A workshop makes tables and chairs from wood and labour.\nMaximize\n profit: 9 tables + 8 chairs\nSubject To\n wood: 5 tables + 8 chairs <= 29\n labor: 7 tables + 4 chairs <= 30\nGeneral\n tables chairs\nEnd\n"
@@ -125,8 +125,8 @@
       "zh": "背包：8 个选或不选"
     },
     "blurb": {
-      "en": "Eight variables, so no picture of the region: watch the bars (fractional values in orange) and the tree instead. Each branch fixes one item to 0 (leave it) or 1 (pack it).",
-      "zh": "8 个变量画不出可行域，看条形图（橙色 = 还不是整数）和搜索树。每次分支把一件装备定成 0（不带）或 1（带上）。"
+      "en": "Eight variables, so no picture of the region: watch the bars and the tree. A cover cut on the weight limit cuts the search down to a few nodes.",
+      "zh": "8 个变量画不出可行域，看条形图和搜索树。重量限制上的一条覆盖割把搜索缩短到很少几个节点。"
     },
     "options": {
       "presolve": true,
@@ -136,8 +136,8 @@
     },
     "expect": {
       "status": "Optimal",
-      "nodes": 27,
-      "iterations": 57,
+      "nodes": 3,
+      "iterations": 44,
       "objective": 62.0
     },
     "lp": "\\ Pack the most valuable gear into a 31 kg backpack.\nMaximize\n value: 13 tent + 7 stove + 11 camera + 8 books + 18 laptop + 20 jacket + 19 drone + 10 snacks\nSubject To\n weight: 6 tent + 5 stove + 9 camera + 10 books + 12 laptop + 6 jacket + 11 drone + 4 snacks <= 31\nBinary\n tent stove camera books laptop jacket drone snacks\nEnd\n"

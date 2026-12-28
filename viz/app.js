@@ -168,9 +168,14 @@
       `Rounding heuristic: rounding the LP solution gives a feasible whole-number plan (${m[1].replace(/，/g, ", ")}), new best plan ${m[2]}`],
     [/^（下潜结束，从队列取出界最好的节点，恢复它保存的基）$/, () => "(The dive is over: take the node with the best bound from the queue and restore its saved basis)"],
     [/^\[割平面\] 新割 (\S+)：(.*)$/, (m) => `[Cuts] New cut ${m[1]}: ${m[2]}`],
-    [/^\[割平面\] 第 (\d+) 轮：加入 (\d+) 个 Gomory 割，重新求解根节点$/, (m) =>
-      `[Cuts] Round ${m[1]}: add ${m[2]} Gomory cut${m[2] === "1" ? "" : "s"} and re-solve the root`],
+    [/^\[割平面\] 第 (\d+) 轮：加入 (\d+) 个割平面，重新求解根节点$/, (m) =>
+      `[Cuts] Round ${m[1]}: add ${m[2]} cut${m[2] === "1" ? "" : "s"} and re-solve the root`],
     [/^\[割平面\] 根节点的界：(\S+) → (\S+)$/, (m) => `[Cuts] Root bound: ${m[1]} → ${m[2]}`],
+    [/^\[割平面\] 节点 (\d+)：加入 (\d+) 个覆盖割，重新求解$/, (m) =>
+      `[Cuts] Node ${m[1]}: add ${m[2]} cover cut${m[2] === "1" ? "" : "s"} and re-solve`],
+    [/^\[割平面\] 节点的界：(\S+) → (\S+)$/, (m) => `[Cuts] Node bound: ${m[1]} → ${m[2]}`],
+    [/^\[割平面\] 节点的界没有改进，撤回这些覆盖割$/, () =>
+      "[Cuts] The node bound did not improve: withdraw these cover cuts"],
   ];
   function translate(line) {
     if (lang !== "en") return line;

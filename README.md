@@ -362,7 +362,7 @@ Three ideas carry most of the weight:
 | `--json [FILE]` | Write the solution as JSON (`FILE` omitted: JSON on stdout) |
 | `--lp` / `--mps` | Force the LP or MPS reader (otherwise chosen by `.mps` extension) |
 | `--branch pc\|frac` | Branching rule: `pc` reliability / pseudo-cost (default), `frac` most fractional |
-| `--cuts K` | Rounds of root Gomory cuts (default 2, 0 turns them off) |
+| `--cuts K` | Rounds of root cuts, Gomory and cover cuts (default 2, 0 turns cuts off, including cuts inside the tree) |
 | `--no-presolve` | Turn presolve off |
 | `--trace` | Print every pivot and every branching decision (narration in Chinese) |
 
