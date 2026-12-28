@@ -65,6 +65,7 @@ struct Node {
     double bound;  // lower bound (internal min sense) inherited from the parent
     int depth;
     detail::Basis basis;  // parent's optimal basis (warm start)
+    std::vector<Constraint> localCuts;  // in-tree cover cuts inherited from ancestors
     // How this node was created (for pseudo-cost learning).
     int branchVar = -1;
     int dir = 0;          // 0 = down branch, 1 = up branch
@@ -234,39 +235,56 @@ Result solve(const Model& M, const Params& P) {
     };
 
     // ---------------- root cutting planes ----------------
-    // Rounds of Gomory mixed-integer cuts. Each round's cuts become new rows;
-    // the LP is re-optimised from the previous basis (new slacks basic) with
-    // the dual simplex. Cuts that are not tight at the end are dropped again.
+    // Rounds of cover cuts (binary knapsack rows) and Gomory mixed-integer
+    // cuts. Each round's cuts become new rows; the LP is re-optimised from
+    // the previous basis (new slacks basic) with the dual simplex. Cuts that
+    // are not tight at the end are dropped again. KM is the working model
+    // (presolved rows + kept cuts) used for the rest of the search.
     long cutIters = 0;
+    std::vector<char> isIntCol(nv, 0);
+    for (int j : ints) isIntCol[j] = 1;
+    Model KM = *LM;
+    const int m0 = KM.numConstrs();
+    auto printCut = [&](const Constraint& c, const char* tag, int id) {
+        if (!P.trace) return;
+        std::printf("[割平面] 新割 %s%d：", tag, id);
+        bool first = true;
+        for (const auto& [k, a] : c.coefs) {
+            std::printf("%s%g %s", first ? "" : (a < 0 ? " - " : " + "), first ? a : std::abs(a),
+                        M.vars[k].name.c_str());
+            first = false;
+        }
+        std::printf(" ≥ %g\n", c.rhs);
+    };
     if (P.cutRounds > 0 && E.solve(maxIt) == detail::LPStatus::Optimal) {
-        std::vector<char> isIntCol(nv, 0);
-        for (int j : ints) isIntCol[j] = 1;
         Model W = *LM;
-        const int m0 = W.numConstrs();
         double obj = E.objective();
         for (int round = 0; round < P.cutRounds; ++round) {
             const std::vector<double> x = E.colValues();
             bool fractional = false;
             for (int j : ints) fractional |= std::abs(x[j] - std::round(x[j])) > P.intTol;
             if (!fractional) break;
-            auto cuts = E.gomoryCuts(isIntCol, std::max(5, std::min(20, W.numConstrs())));
+            const int maxCuts = std::max(5, std::min(20, W.numConstrs()));
+            auto covers = detail::coverCuts(*LM, lb, ub, isIntCol, x, maxCuts);
+            auto gmi = E.gomoryCuts(isIntCol, maxCuts);
+            std::vector<Constraint> cuts;
+            std::vector<const char*> tags;
+            for (auto& c : covers) {
+                cuts.push_back(std::move(c));
+                tags.push_back("cov");
+            }
+            for (auto& c : gmi) {
+                cuts.push_back(std::move(c));
+                tags.push_back("gmi");
+            }
             if (cuts.empty()) break;
             const size_t nCuts = cuts.size();
             detail::Basis B = E.basis();
-            for (auto& c : cuts) {
-                if (P.trace) {
-                    std::printf("[割平面] 新割 gmi%d：", W.numConstrs() - m0 + 1);
-                    bool first = true;
-                    for (const auto& [k, a] : c.coefs) {
-                        std::printf("%s%g %s", first ? "" : (a < 0 ? " - " : " + "), first ? a : std::abs(a),
-                                    M.vars[k].name.c_str());
-                        first = false;
-                    }
-                    std::printf(" ≥ %g\n", c.rhs);
-                }
+            for (size_t t = 0; t < cuts.size(); ++t) {
+                printCut(cuts[t], tags[t], W.numConstrs() - m0 + 1);
                 B.head.push_back(nv + W.numConstrs());  // new slack starts basic
                 B.stat.push_back(0);
-                W.addConstr(std::move(c), "gmi" + std::to_string(W.numConstrs() - m0 + 1));
+                W.addConstr(std::move(cuts[t]), std::string(tags[t]) + std::to_string(W.numConstrs() - m0 + 1));
             }
             cutIters += E.iterations();
             E = detail::LPEngine(W, sgn);
@@ -274,7 +292,7 @@ Result solve(const Model& M, const Params& P) {
             E.setTrace(P.trace);
             E.loadBasis(B, true);
             if (P.trace)
-                std::printf("[割平面] 第 %d 轮：加入 %zu 个 Gomory 割，重新求解根节点\n", round + 1, nCuts);
+                std::printf("[割平面] 第 %d 轮：加入 %zu 个割平面，重新求解根节点\n", round + 1, nCuts);
             if (E.solve(maxIt) != detail::LPStatus::Optimal) break;
             const double nobj = E.objective();
             if (P.trace) std::printf("[割平面] 根节点的界：%.6g → %.6g\n", sgn * obj, sgn * nobj);
@@ -285,28 +303,123 @@ Result solve(const Model& M, const Params& P) {
         // Keep only the cuts that are tight at the final root LP.
         if (W.numConstrs() > m0) {
             const std::vector<double> x = E.colValues();
-            Model K = *LM;
+            KM = *LM;
             for (int i = m0; i < W.numConstrs(); ++i) {
                 const Constraint& c = W.constraints[i];
                 double act = 0.0;
                 for (const auto& [k, a] : c.coefs) act += a * x[k];
-                if (act <= c.rhs + 1e-6 * (1.0 + std::abs(c.rhs))) K.addConstr(c);
+                if (act <= c.rhs + 1e-6 * (1.0 + std::abs(c.rhs))) KM.addConstr(c);
             }
-            R.cuts = K.numConstrs() - m0;
+            R.cuts = KM.numConstrs() - m0;
             cutIters += E.iterations();
-            E = detail::LPEngine(K, sgn);
+            E = detail::LPEngine(KM, sgn);
             E.setAllColBounds(lb, ub);
             E.setTrace(P.trace);
         }
         if (P.verbose && R.cuts > 0)
-            std::printf("Root cuts: %d Gomory cuts kept, root bound %.6g\n", R.cuts, sgn * obj);
+            std::printf("Root cuts: %d cuts kept, root bound %.6g\n", R.cuts, sgn * obj);
     }
 
     PseudoCosts pc(nv);
     std::priority_queue<Node, std::vector<Node>, NodeCmp> open;
     long nodeSeq = 0;
-    Node cur{lb, ub, -INF, 0, {}};
+    Node cur{lb, ub, -INF, 0, {}, {}};
     bool haveCur = true;  // root: engine already holds bounds and the slack basis
+
+    // In-tree cover cuts: globally valid (derived from the original knapsack
+    // rows and the global bounds), so they can be added as ordinary rows.
+    // Budgets keep the extra LP work small: only shallow nodes, one round,
+    // and a cap on the total number of tree cuts.
+    constexpr int kTreeCutMaxDepth = 8;
+    constexpr int kTreeCutRounds = 1;
+    constexpr int kMaxLocalCuts = 12;
+    int engineLocal = 0;  // local cuts currently loaded in E
+    auto modelWithLocal = [&](const std::vector<Constraint>& local) {
+        Model W = KM;
+        for (const Constraint& c : local) W.addConstr(c);
+        return W;
+    };
+    auto loadNodeEngine = [&](const Node& nd) {
+        if (static_cast<int>(nd.localCuts.size()) != engineLocal) {
+            cutIters += E.iterations();
+            E = detail::LPEngine(modelWithLocal(nd.localCuts), sgn);
+            E.setTrace(P.trace);
+            engineLocal = static_cast<int>(nd.localCuts.size());
+        }
+        E.setAllColBounds(nd.lb, nd.ub);
+        if (!nd.basis.head.empty()) E.loadBasis(nd.basis);
+    };
+    // Local cover cuts: valid for the whole MIP, applied in this subtree.
+    // Kept only when they improve the node bound or prune the node.
+    auto tryTreeCuts = [&](std::vector<Constraint>& cuts, std::vector<double>& x, double& lpObj,
+                           double& nodeBound) -> int {
+        if (cuts.empty()) return 0;
+        const double obj0 = lpObj;
+        detail::Basis B0 = E.basis();
+        const int local0 = static_cast<int>(cur.localCuts.size());
+        detail::Basis B = B0;
+        for (size_t t = 0; t < cuts.size(); ++t) {
+            printCut(cuts[t], cuts[t].name.empty() ? "cut" : cuts[t].name.c_str(),
+                     m0 + engineLocal + static_cast<int>(t) + 1);
+            B.head.push_back(nv + KM.numConstrs() + local0 + static_cast<int>(t));
+            B.stat.push_back(0);
+            cur.localCuts.push_back(cuts[t]);
+        }
+        if (P.trace)
+            std::printf("[割平面] 节点 %ld：加入 %zu 个覆盖割，重新求解\n", R.nodes, cuts.size());
+        cutIters += E.iterations();
+        E = detail::LPEngine(modelWithLocal(cur.localCuts), sgn);
+        E.setAllColBounds(cur.lb, cur.ub);
+        E.setTrace(P.trace);
+        E.loadBasis(B, true);
+        engineLocal = static_cast<int>(cur.localCuts.size());
+        const auto cst = E.solve(maxIt, cutoff());
+        auto rollback = [&]() {
+            cutIters += E.iterations();
+            cur.localCuts.resize(static_cast<size_t>(local0));
+            E = detail::LPEngine(modelWithLocal(cur.localCuts), sgn);
+            E.setAllColBounds(cur.lb, cur.ub);
+            E.setTrace(P.trace);
+            E.loadBasis(B0, true);
+            engineLocal = local0;
+            if (P.trace) std::printf("[割平面] 节点的界没有改进，撤回这些覆盖割\n");
+        };
+        if (cst == detail::LPStatus::Infeasible || cst == detail::LPStatus::Cutoff) {
+            R.cuts += static_cast<int>(cuts.size());
+            if (P.trace)
+                std::printf("  剪枝：%s\n", cst == detail::LPStatus::Infeasible ? "这种情况不可行"
+                                                                       : "这种情况最好也比已有整数解差");
+            return 1;
+        }
+        if (cst != detail::LPStatus::Optimal) {
+            rollback();
+            x = E.colValues();
+            lpObj = E.objective();
+            nodeBound = strengthen(lpObj);
+            cur.bound = nodeBound;
+            return 0;
+        }
+        const double nobj = E.objective();
+        if (nobj - obj0 <= 1e-6 * (1.0 + std::abs(obj0))) {
+            rollback();
+            x = E.colValues();
+            lpObj = E.objective();
+            nodeBound = strengthen(lpObj);
+            cur.bound = nodeBound;
+            return 0;
+        }
+        R.cuts += static_cast<int>(cuts.size());
+        x = E.colValues();
+        lpObj = nobj;
+        nodeBound = strengthen(nobj);
+        cur.bound = nodeBound;
+        if (P.trace) std::printf("[割平面] 节点的界：%.6g → %.6g\n", sgn * obj0, sgn * nobj);
+        if (!incX.empty() && closeEnough(nodeBound, inc)) {
+            if (P.trace) std::printf("  剪枝：界 %.6g 不比已有整数解 %.6g 好\n", sgn * nodeBound, sgn * inc);
+            return 1;
+        }
+        return 0;
+    };
 
     auto bestBound = [&]() {
         double b = inc;
@@ -334,8 +447,7 @@ Result solve(const Model& M, const Params& P) {
             open.pop();
             haveCur = true;
             if (P.trace) std::printf("\n（下潜结束，从队列取出界最好的节点，恢复它保存的基）\n");
-            E.setAllColBounds(cur.lb, cur.ub);
-            E.loadBasis(cur.basis);
+            loadNodeEngine(cur);
         }
         if (R.nodes >= P.nodeLimit) { stop = Status::NodeLimit; break; }
         if (elapsed() > P.timeLimit) { stop = Status::TimeLimit; break; }
@@ -375,16 +487,53 @@ Result solve(const Model& M, const Params& P) {
             continue;
         }
 
-        const std::vector<double> x = E.colValues();
-        const double lpObj = E.objective();
+        std::vector<double> x = E.colValues();
+        double lpObj = E.objective();
         if (cur.branchVar >= 0 && cur.dist > 1e-9)
             pc.update(cur.branchVar, cur.dir, std::max(0.0, lpObj - cur.parentObj) / cur.dist);
-        const double nodeBound = strengthen(lpObj);
+        double nodeBound = strengthen(lpObj);
         cur.bound = nodeBound;
         if (!incX.empty() && closeEnough(nodeBound, inc)) {
             if (P.trace) std::printf("  剪枝：界 %.6g 不比已有整数解 %.6g 好\n", sgn * nodeBound, sgn * inc);
             haveCur = false;
             continue;
+        }
+
+        // In-tree cover cuts at shallow fractional nodes. Cuts that do not
+        // improve the node bound are rolled back so the search path stays cheap.
+        if (P.cutRounds > 0 && cur.depth >= 1 && cur.depth <= kTreeCutMaxDepth &&
+            static_cast<int>(cur.localCuts.size()) < kMaxLocalCuts &&
+            (cur.depth <= 4 || R.nodes % 8 == 0)) {
+            bool fractional = false;
+            for (int j : ints) fractional |= std::abs(x[j] - std::round(x[j])) > P.intTol;
+            if (fractional) {
+                bool prunedByCut = false;
+                for (int round = 0; round < kTreeCutRounds; ++round) {
+                    const int room = std::min(3, kMaxLocalCuts - static_cast<int>(cur.localCuts.size()));
+                    if (room <= 0) break;
+                    auto cuts = E.gomoryCuts(isIntCol, room);
+                    auto covers = detail::coverCuts(*LM, lb, ub, isIntCol, x, room);
+                    for (auto& c : covers) {
+                        if (static_cast<int>(cuts.size()) >= room) break;
+                        c.name = "cov";
+                        cuts.push_back(std::move(c));
+                    }
+                    for (auto& c : cuts)
+                        if (c.name.empty()) c.name = "gmi";
+                    if (cuts.empty()) break;
+                    if (tryTreeCuts(cuts, x, lpObj, nodeBound)) {
+                        prunedByCut = true;
+                        break;
+                    }
+                    fractional = false;
+                    for (int j : ints) fractional |= std::abs(x[j] - std::round(x[j])) > P.intTol;
+                    if (!fractional) break;
+                }
+                if (prunedByCut) {
+                    haveCur = false;
+                    continue;
+                }
+            }
         }
 
         // Reliability branching: candidates whose pseudo-costs have not been
@@ -496,7 +645,7 @@ Result solve(const Model& M, const Params& P) {
         const double v = x[bj];
         const double fl = std::floor(v), ce = std::ceil(v);
         const bool goUp = (v - fl) >= 0.5;
-        Node sib{cur.lb, cur.ub, nodeBound, cur.depth + 1, E.basis()};
+        Node sib{cur.lb, cur.ub, nodeBound, cur.depth + 1, E.basis(), cur.localCuts};
         if (goUp) sib.ub[bj] = fl; else sib.lb[bj] = ce;
         sib.branchVar = bj;
         sib.dir = goUp ? 0 : 1;

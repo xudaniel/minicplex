@@ -27,6 +27,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 
 #include "solver.hpp"
 
@@ -719,6 +720,300 @@ std::vector<Constraint> LPEngine::gomoryCuts(const std::vector<char>& isIntCol, 
         con.sense = Sense::GE;
         con.rhs = c.rhs;
         out.push_back(std::move(con));
+    }
+    return out;
+}
+
+// Cover cuts for binary knapsack rows.
+//
+// A row is rewritten as  sum_j a_j y_j <= b  with a_j > 0 and y_j in {0,1}:
+//   * a <= constraint is used as-is; a >= constraint is multiplied by -1;
+//   * a negative coefficient c_j x_j is rewritten with the complement
+//     y_j = 1 - x_j, which adds |c_j| to the right-hand side;
+//   * variables already fixed by the global bounds are folded into b.
+// Equalities, rows with a continuous (or non 0-1 integer) variable, and
+// numerically messy coefficients are skipped.
+//
+// Separation: when weights and capacity are integral, a 0-1 DP finds the
+// cover that minimises sum (1 - y_j) (the most violated cover). Otherwise
+// a greedy cover is grown from the largest y_j. The cover is then made
+// minimal, and sequential lifting raises coefficients of variables outside
+// the cover. The inequality is mapped back to x and emitted as pi x >= rhs.
+std::vector<Constraint> coverCuts(const Model& M, const std::vector<double>& lb, const std::vector<double>& ub,
+                                  const std::vector<char>& isInt, const std::vector<double>& x, int maxCuts) {
+    const int n = M.numVars();
+    auto isIntCoef = [](double v) {
+        return std::isfinite(v) && std::abs(v - std::round(v)) <= 1e-9 * (1.0 + std::abs(v));
+    };
+    auto asLong = [](double v) { return static_cast<long>(std::llround(v)); };
+
+    struct Item {
+        int j;
+        double w;
+        char comp;  // 1 if y = 1 - x
+        double y;   // LP value of y
+    };
+    struct Cand {
+        std::vector<double> pi;
+        double rhs, eff;
+    };
+    std::vector<Cand> cands;
+
+    for (int i = 0; i < M.numConstrs(); ++i) {
+        const Constraint& con = M.constraints[i];
+        if (con.sense == Sense::EQ || con.coefs.empty()) continue;
+
+        const double s = (con.sense == Sense::LE) ? 1.0 : -1.0;  // write as <= 
+        double cap = s * con.rhs;
+        std::vector<Item> items;
+        bool ok = true;
+        for (const auto& [j, raw] : con.coefs) {
+            const double c = s * raw;
+            if (std::abs(c) < 1e-12) continue;
+            if (j < 0 || j >= n || !isInt[j]) { ok = false; break; }
+            // Global 0-1 variable? Bounds may already be fixed to 0 or 1.
+            const double lj = lb[j], uj = ub[j];
+            if (!std::isfinite(lj) || !std::isfinite(uj) || lj < -1e-9 || uj > 1.0 + 1e-9) { ok = false; break; }
+            const int lo = lj > 0.5 ? 1 : 0;
+            const int hi = uj < 0.5 ? 0 : 1;
+            if (lo == 1 && hi == 1) {  // x = 1
+                cap -= c;              // c * 1, complement handled below if c < 0
+                continue;
+            }
+            if (lo == 0 && hi == 0) continue;  // x = 0
+            if (lo != 0 || hi != 1) { ok = false; break; }
+
+            Item it;
+            it.j = j;
+            if (c > 0) {
+                it.w = c;
+                it.comp = 0;
+                it.y = x[j];
+            } else {
+                it.w = -c;
+                it.comp = 1;
+                it.y = 1.0 - x[j];
+                cap -= c;  // c < 0: moving the constant -c = |c| to the rhs
+            }
+            items.push_back(it);
+        }
+        if (!ok || items.size() < 2) continue;
+        if (!std::isfinite(cap)) continue;
+
+        const double capTol = 1e-9 * (1.0 + std::abs(cap));
+        bool integral = isIntCoef(cap) && cap >= -capTol;
+        std::vector<long> iw(items.size(), 0);
+        for (size_t t = 0; t < items.size() && integral; ++t) {
+            if (!isIntCoef(items[t].w) || items[t].w < 0) integral = false;
+            else iw[t] = asLong(items[t].w);
+        }
+        const long capI = integral ? asLong(cap) : 0;
+        if (integral && (capI < 0 || capI > 100000)) integral = false;
+
+        std::vector<int> cover;  // indices into items
+        double wsum = 0.0;
+        long wmax = 0;
+        if (integral)
+            for (long wt : iw) wmax += wt;
+        if (integral && wmax > 200000) integral = false;
+        if (integral) {
+            // Most violated cover: minimise sum_j (1 - y_j) s.t. sum w_j >= cap+1.
+            const long need = capI + 1;
+            const double kInf = 1e100;
+            const int nItems = static_cast<int>(items.size());
+            std::vector<double> dp(static_cast<size_t>(wmax) + 1, kInf);
+            // keep[t][w] = 1 if item t is taken in the best subset of weight w
+            // after the first t+1 items. Needed because a later item can change
+            // dp[w] after an earlier reconstruction pointer was stored.
+            std::vector<std::vector<char>> keep(static_cast<size_t>(nItems),
+                                                std::vector<char>(static_cast<size_t>(wmax) + 1, 0));
+            dp[0] = 0.0;
+            for (int t = 0; t < nItems; ++t) {
+                const long wt = iw[t];
+                if (wt <= 0) continue;
+                const double cost = 1.0 - items[t].y;
+                for (long w = wmax; w >= wt; --w) {
+                    if (dp[static_cast<size_t>(w - wt)] >= kInf) continue;
+                    const double nc = dp[static_cast<size_t>(w - wt)] + cost;
+                    if (nc < dp[static_cast<size_t>(w)] - 1e-12) {
+                        dp[static_cast<size_t>(w)] = nc;
+                        keep[static_cast<size_t>(t)][static_cast<size_t>(w)] = 1;
+                    }
+                }
+            }
+            int bestW = -1;
+            double bestC = kInf;
+            for (long w = need; w <= wmax; ++w) {
+                if (dp[static_cast<size_t>(w)] < bestC - 1e-12) {
+                    bestC = dp[static_cast<size_t>(w)];
+                    bestW = static_cast<int>(w);
+                }
+            }
+            if (bestW >= 0) {
+                int w = bestW;
+                for (int t = nItems - 1; t >= 0 && w > 0; --t) {
+                    if (!keep[static_cast<size_t>(t)][static_cast<size_t>(w)]) continue;
+                    cover.push_back(t);
+                    wsum += items[t].w;
+                    w -= static_cast<int>(iw[t]);
+                }
+            }
+        }
+        if (cover.empty() || wsum <= cap + capTol) {
+            // Greedy fallback: largest y first, original order on ties.
+            std::vector<int> ord(items.size());
+            for (int t = 0; t < static_cast<int>(items.size()); ++t) ord[t] = t;
+            std::stable_sort(ord.begin(), ord.end(),
+                             [&](int a, int b) { return items[a].y > items[b].y; });
+            cover.clear();
+            wsum = 0.0;
+            for (int t : ord) {
+                if (items[t].y <= 1e-9) break;
+                cover.push_back(t);
+                wsum += items[t].w;
+                if (wsum > cap + capTol) break;
+            }
+        }
+        if (cover.empty() || wsum <= cap + capTol) continue;
+
+        // Make the cover minimal: drop small-y items while it is still a cover.
+        std::vector<int> bySmallY = cover;
+        std::stable_sort(bySmallY.begin(), bySmallY.end(),
+                         [&](int a, int b) { return items[a].y < items[b].y; });
+        std::vector<char> inCover(items.size(), 0);
+        for (int t : cover) inCover[t] = 1;
+        int coverSize = static_cast<int>(cover.size());
+        for (int t : bySmallY) {
+            if (coverSize <= 1) break;
+            if (wsum - items[t].w > cap + capTol) {
+                inCover[t] = 0;
+                wsum -= items[t].w;
+                --coverSize;
+            }
+        }
+        cover.clear();
+        for (int t = 0; t < static_cast<int>(items.size()); ++t)
+            if (inCover[t]) cover.push_back(t);
+        const int C = static_cast<int>(cover.size());
+        if (C < 1) continue;
+        // Final cover check: never emit a cut from a set that still fits.
+        wsum = 0.0;
+        for (int t : cover) wsum += items[t].w;
+        if (wsum <= cap + capTol) continue;
+
+        double ysum = 0.0;
+        for (int t : cover) ysum += items[t].y;
+        if (ysum <= (C - 1) + 1e-6 * (1.0 + C)) continue;  // cover inequality not violated
+
+        // Sequential lifting in y-space. Cover members start at 1.
+        std::vector<double> alpha(items.size(), 0.0);
+        for (int t : cover) alpha[t] = 1.0;
+
+        if (integral) {
+            struct LiftItem { long w; int a; };
+            std::vector<LiftItem> lifted;
+            for (int t : cover) lifted.push_back({iw[t], 1});
+            auto maxScore = [&](long remain) -> int {
+                if (remain < 0) return -1;
+                std::vector<int> dp(static_cast<size_t>(remain) + 1, -1);
+                dp[0] = 0;
+                for (const LiftItem& it : lifted) {
+                    if (it.w < 0 || it.a <= 0) continue;
+                    if (it.w > remain) continue;
+                    for (long c = remain; c >= it.w; --c) {
+                        const int prev = dp[static_cast<size_t>(c - it.w)];
+                        if (prev >= 0)
+                            dp[static_cast<size_t>(c)] = std::max(dp[static_cast<size_t>(c)], prev + it.a);
+                    }
+                }
+                int best = 0;
+                for (int v : dp) best = std::max(best, v);
+                return best;
+            };
+            // Lift most fractional y first; ties keep index order.
+            std::vector<int> ord;
+            for (int t = 0; t < static_cast<int>(items.size()); ++t)
+                if (!inCover[t]) ord.push_back(t);
+            std::stable_sort(ord.begin(), ord.end(),
+                             [&](int a, int b) { return items[a].y > items[b].y; });
+            for (int t : ord) {
+                const int z = maxScore(capI - iw[t]);
+                int ak = (z < 0) ? (C - 1) : ((C - 1) - z);
+                if (ak < 0) ak = 0;
+                alpha[t] = ak;
+                if (ak > 0) lifted.push_back({iw[t], ak});
+            }
+        }
+
+        // Map y back to x and write the cut as pi x >= rhs.
+        std::vector<double> pi(n, 0.0);
+        double rhsLE = C - 1;  // sum alpha y <= C-1
+        for (int t = 0; t < static_cast<int>(items.size()); ++t) {
+            if (alpha[t] == 0.0) continue;
+            if (!items[t].comp) {
+                pi[items[t].j] += alpha[t];
+            } else {
+                pi[items[t].j] -= alpha[t];
+                rhsLE -= alpha[t];
+            }
+        }
+        // Convert <= to >=
+        for (double& p : pi) p = -p;
+        double rhs = -rhsLE;
+
+        double maxAbs = 0.0;
+        for (double p : pi) maxAbs = std::max(maxAbs, std::abs(p));
+        if (maxAbs < 1e-9) continue;
+        bool clean = true;
+        double minAbs = INF;
+        for (int k = 0; k < n && clean; ++k) {
+            const double p = pi[k];
+            if (p == 0.0) continue;
+            if (std::abs(p) < 1e-9 * maxAbs) {
+                const double hi = p > 0 ? ub[k] : lb[k];
+                if (!std::isfinite(hi)) { clean = false; break; }
+                rhs -= p * hi;
+                pi[k] = 0.0;
+                continue;
+            }
+            minAbs = std::min(minAbs, std::abs(p));
+        }
+        if (!clean || maxAbs / minAbs > 1e6) continue;
+
+        double act = 0.0, norm2 = 0.0;
+        for (int k = 0; k < n; ++k) {
+            act += pi[k] * x[k];
+            norm2 += pi[k] * pi[k];
+        }
+        const double viol = rhs - act;
+        const double eff = viol / std::sqrt(norm2);
+        if (viol <= 1e-6 * (1.0 + std::abs(rhs)) || eff < 1e-5) continue;
+        cands.push_back({std::move(pi), rhs, eff});
+    }
+
+    std::stable_sort(cands.begin(), cands.end(), [](const Cand& a, const Cand& b) { return a.eff > b.eff; });
+    std::vector<Constraint> out;
+    std::vector<const Cand*> kept;
+    for (const Cand& c : cands) {
+        if (static_cast<int>(out.size()) >= maxCuts) break;
+        bool parallel = false;
+        for (const Cand* k : kept) {
+            double dot = 0, na = 0, nb = 0;
+            for (int j = 0; j < n; ++j) {
+                dot += c.pi[j] * k->pi[j];
+                na += c.pi[j] * c.pi[j];
+                nb += k->pi[j] * k->pi[j];
+            }
+            if (na > 0 && nb > 0 && dot / std::sqrt(na * nb) > 0.98) { parallel = true; break; }
+        }
+        if (parallel) continue;
+        kept.push_back(&c);
+        Constraint cut;
+        for (int j = 0; j < n; ++j)
+            if (c.pi[j] != 0.0) cut.coefs[j] = c.pi[j];
+        cut.sense = Sense::GE;
+        cut.rhs = c.rhs;
+        out.push_back(std::move(cut));
     }
     return out;
 }

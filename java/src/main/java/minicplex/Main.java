@@ -21,7 +21,7 @@ public final class Main {
                 + "  --duals         LP: print shadow prices of constraints and reduced costs\n"
                 + "  --write FILE    write the parsed model back out in LP format\n"
                 + "  --branch R      branching rule: pc (pseudo-cost, default) | frac (most fractional)\n"
-                + "  --cuts K        rounds of root Gomory cuts (default 2, 0 = off)\n"
+                + "  --cuts K        rounds of root cuts, Gomory + cover (default 2, 0 = off)\n"
                 + "  --no-presolve   skip presolve\n"
                 + "  --trace         print every simplex pivot and branching decision (for learning)");
     }

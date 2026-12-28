@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import List, Optional, Sequence
 
+from . import cuts
 from . import jmath
 from . import lp_engine as lpe
 from . import presolve
@@ -52,7 +53,7 @@ class Params:
     """求解参数（默认值和 C++ 版一样）。"""
     relax_integrality: bool = False      # 只解线性松弛
     branching: Branching = Branching.PSEUDO_COST
-    cut_rounds: int = 2                  # 根节点 Gomory 割的轮数（0 = 不加）
+    cut_rounds: int = 2                  # 根节点割平面轮数，Gomory + 覆盖割（0 = 不加，也不做树内割）
     presolve: bool = True                # 界传播 + 系数收紧
     int_tol: float = 1e-6                # 整数容差（CPLEX EpInt）
     mip_gap: float = 1e-6                # 相对间隙（CPLEX EpGap）
@@ -77,7 +78,7 @@ class Result:
     reduced_costs: List[float] = field(default_factory=list)  # 只有 LP：每个变量的既约成本
     nodes: int = 0
     lp_iterations: int = 0
-    cuts: int = 0                        # 根节点保留下来的 Gomory 割
+    cuts: int = 0                        # 保留下来的割平面（根节点 Gomory/覆盖割，加上树内割）
     seconds: float = 0.0
 
     def value(self, v: Var) -> float:
@@ -122,7 +123,7 @@ def check_feasible(M: Model, x: Sequence[float], tol: float = 1e-6, check_int: b
 # ------------------------------------------------------------ 搜索状态
 
 class _Node:
-    __slots__ = ("lb", "ub", "bound", "depth", "basis", "branch_var", "dir", "dist", "parent_obj", "seq")
+    __slots__ = ("lb", "ub", "bound", "depth", "basis", "local_cuts", "branch_var", "dir", "dist", "parent_obj", "seq")
 
     def __init__(self, lb: List[float], ub: List[float], bound: float, depth: int, basis: Optional[lpe.Basis]) -> None:
         self.lb = lb
@@ -130,6 +131,7 @@ class _Node:
         self.bound = bound        # 从父节点继承的下界（内部是最小化）
         self.depth = depth
         self.basis = basis        # 父节点的最优基（热启动）
+        self.local_cuts: list = []  # 从祖先继承的树内覆盖割 / Gomory 割
         self.branch_var = -1      # 这个节点是怎么分出来的（学习伪成本用）
         self.dir = 0              # 0 = 向下分支，1 = 向上分支
         self.dist = 0.0           # 变量被挪动的距离
@@ -335,6 +337,11 @@ class _Run:
             self.has_continuous |= not M.is_integer(j) or P.relax_integrality
 
         cut_iters = self.root_cuts()
+        self.cut_iters = cut_iters
+        self.engine_local = 0
+        self.is_int_col = [False] * nv
+        for j in ints:
+            self.is_int_col[j] = True
 
         pc = _PseudoCosts(nv)
         self.cur = _Node(list(lb), list(ub), -INF, 0, None)
@@ -356,8 +363,7 @@ class _Run:
                 self.have_cur = True
                 if P.trace:
                     print("\n（下潜结束，从队列取出界最好的节点，恢复它保存的基）")
-                self.E.set_all_col_bounds(self.cur.lb, self.cur.ub)
-                self.E.load_basis(self.cur.basis)  # type: ignore[arg-type]
+                self.load_node_engine(self.cur)
             cur, E = self.cur, self.E
             assert cur is not None
             if R.nodes >= P.node_limit:
@@ -406,6 +412,47 @@ class _Run:
                     print(f"  剪枝：界 {g(sgn * node_bound)} 不比已有整数解 {g(sgn * self.inc)} 好")
                 self.have_cur = False
                 continue
+
+            # 树内割：浅层分数节点上生成 Gomory 割和覆盖割，只在本子树使用。
+            # 界没有改进就撤回，避免白白改变搜索路径。
+            if (P.cut_rounds > 0 and cur.depth >= 1 and cur.depth <= 8 and len(cur.local_cuts) < 12
+                    and (cur.depth <= 4 or R.nodes % 8 == 0)):
+                fractional = False
+                for j in ints:
+                    fractional |= abs(x[j] - cround(x[j])) > P.int_tol
+                if fractional:
+                    pruned_by_cut = False
+                    for _rnd in range(1):
+                        room = min(3, 12 - len(cur.local_cuts))
+                        if room <= 0:
+                            break
+                        new_cuts = E.gomory_cuts(self.is_int_col, room)
+                        covers = cuts.cover_cuts(self.LM, self.lb, self.ub, self.is_int_col, x, room)
+                        for c in covers:
+                            if len(new_cuts) >= room:
+                                break
+                            c.name = "cov"
+                            new_cuts.append(c)
+                        for c in new_cuts:
+                            if not c.name:
+                                c.name = "gmi"
+                        if not new_cuts:
+                            break
+                        if self.try_tree_cuts(new_cuts, cur):
+                            pruned_by_cut = True
+                            break
+                        x = self._tree_x
+                        lp_obj = self._tree_obj
+                        node_bound = self._tree_bound
+                        E = self.E
+                        fractional = False
+                        for j in ints:
+                            fractional |= abs(x[j] - cround(x[j])) > P.int_tol
+                        if not fractional:
+                            break
+                    if pruned_by_cut:
+                        self.have_cur = False
+                        continue
 
             # 可靠性分支：还没观察过的候选变量，用强分支试算
             sb_gain: List[List[float]] = []
@@ -510,6 +557,7 @@ class _Run:
             fl, ce = jmath.floor(v), jmath.ceil(v)
             go_up = (v - fl) >= 0.5
             sib = _Node(list(cur.lb), list(cur.ub), node_bound, cur.depth + 1, E.basis())
+            sib.local_cuts = [c.copy() for c in cur.local_cuts]
             if go_up:
                 sib.ub[bj] = fl
             else:
@@ -542,7 +590,7 @@ class _Run:
                 self.log_line("", lp_obj)
 
         R.seconds = self.elapsed()
-        R.lp_iterations = self.E.iterations() + cut_iters
+        R.lp_iterations = self.E.iterations() + self.cut_iters
         bound = self.best_bound()
         if self.inc_x is None:
             R.status = stop if stop != Status.OPTIMAL else Status.ITERATION_LIMIT if incomplete else Status.INFEASIBLE
@@ -559,14 +607,105 @@ class _Run:
             print("B&B done: %s, %d nodes, %d simplex iterations, %.3f s" % (R.status, R.nodes, R.lp_iterations, R.seconds))
         return R
 
+    def print_cut(self, c, tag: str, cid: int) -> None:
+        if not self.P.trace:
+            return
+        parts = []
+        for i, (j, a) in enumerate(c.coefs.items()):
+            parts.append(("" if i == 0 else (" - " if a < 0 else " + ")) + g(a if i == 0 else abs(a))
+                         + " " + self.M.vars[j].name)
+        print(f"[割平面] 新割 {tag}{cid}：" + "".join(parts) + f" ≥ {g(c.rhs)}")
+
+    def model_with_local(self, local) -> Model:
+        W = self.KM.copy()
+        for c in local:
+            W.add_constr(c.copy())
+        return W
+
+    def load_node_engine(self, nd: _Node) -> None:
+        if len(nd.local_cuts) != self.engine_local:
+            self.cut_iters += self.E.iterations()
+            self.E = lpe.LPEngine(self.model_with_local(nd.local_cuts), self.sgn)
+            self.E.set_trace(self.P.trace)
+            self.engine_local = len(nd.local_cuts)
+        self.E.set_all_col_bounds(nd.lb, nd.ub)
+        if nd.basis is not None and nd.basis.head:
+            self.E.load_basis(nd.basis)
+
+    def try_tree_cuts(self, new_cuts, cur: _Node) -> bool:
+        """加入局部割并重解。剪枝返回 True；界没改进则撤回并返回 False。"""
+        P, sgn = self.P, self.sgn
+        obj0 = self.E.objective()
+        B0 = self.E.basis()
+        local0 = len(cur.local_cuts)
+        B = self.E.basis()
+        for t, c in enumerate(new_cuts):
+            tag = c.name if c.name else "cut"
+            self.print_cut(c, tag, self.m0 + self.engine_local + t + 1)
+            B.head.append(self.nv + self.KM.num_constrs + local0 + t)
+            B.stat.append(lpe.BASIC)
+            cur.local_cuts.append(c.copy())
+        if P.trace:
+            print(f"[割平面] 节点 {self.R.nodes}：加入 {len(new_cuts)} 个覆盖割，重新求解")
+        self.cut_iters += self.E.iterations()
+        self.E = lpe.LPEngine(self.model_with_local(cur.local_cuts), sgn)
+        self.E.set_all_col_bounds(cur.lb, cur.ub)
+        self.E.set_trace(P.trace)
+        self.E.load_basis(B, True)
+        self.engine_local = len(cur.local_cuts)
+        cst = self.E.solve(self.max_it, self.cutoff())
+
+        def rollback() -> None:
+            self.cut_iters += self.E.iterations()
+            cur.local_cuts = cur.local_cuts[:local0]
+            self.E = lpe.LPEngine(self.model_with_local(cur.local_cuts), sgn)
+            self.E.set_all_col_bounds(cur.lb, cur.ub)
+            self.E.set_trace(P.trace)
+            self.E.load_basis(B0, True)
+            self.engine_local = local0
+            if P.trace:
+                print("[割平面] 节点的界没有改进，撤回这些覆盖割")
+
+        def remember() -> None:
+            self._tree_x = self.E.col_values()
+            self._tree_obj = self.E.objective()
+            self._tree_bound = self.strengthen(self._tree_obj)
+            cur.bound = self._tree_bound
+
+        if cst == lpe.INFEASIBLE or cst == lpe.CUTOFF:
+            self.R.cuts += len(new_cuts)
+            if P.trace:
+                print("  剪枝：" + ("这种情况不可行" if cst == lpe.INFEASIBLE else "这种情况最好也比已有整数解差"))
+            return True
+        if cst != lpe.OPTIMAL:
+            rollback()
+            remember()
+            return False
+        nobj = self.E.objective()
+        if nobj - obj0 <= 1e-6 * (1.0 + abs(obj0)):
+            rollback()
+            remember()
+            return False
+        self.R.cuts += len(new_cuts)
+        remember()
+        if P.trace:
+            print(f"[割平面] 节点的界：{g(sgn * obj0)} → {g(sgn * nobj)}")
+        if self.inc_x is not None and self.close_enough(cur.bound, self.inc):
+            if P.trace:
+                print(f"  剪枝：界 {g(sgn * cur.bound)} 不比已有整数解 {g(sgn * self.inc)} 好")
+            return True
+        return False
+
     def root_cuts(self) -> int:
-        """根节点的几轮 Gomory 混合整数割。
+        """根节点的几轮覆盖割和 Gomory 混合整数割。
 
         每一轮的割作为新的行加进去，从上一次的基出发（新松弛变量在基里）用对偶单纯形重新优化。
-        最后不起作用的割再去掉。返回花掉的迭代次数。
+        最后不起作用的割再去掉。返回花掉的迭代次数。KM 是之后搜索用的工作模型。
         """
-        P, M, nv, sgn = self.P, self.M, self.nv, self.sgn
+        P, nv, sgn = self.P, self.nv, self.sgn
         cut_iters = 0
+        self.KM = self.LM.copy()
+        self.m0 = self.KM.num_constrs
         if P.cut_rounds <= 0 or self.E.solve(self.max_it) != lpe.OPTIMAL:
             return 0
         is_int_col = [False] * nv
@@ -575,6 +714,10 @@ class _Run:
         W = self.LM.copy()
         m0 = W.num_constrs
         obj = self.E.objective()
+        lb = [v.lb for v in self.LM.vars]
+        ub = [v.ub for v in self.LM.vars]
+        # 根节点分离用预处理后的全局界（和 C++ 的 lb/ub 一致）
+        lb, ub = self.lb, self.ub
         for rnd in range(P.cut_rounds):
             x = self.E.col_values()
             fractional = False
@@ -582,28 +725,33 @@ class _Run:
                 fractional |= abs(x[j] - cround(x[j])) > P.int_tol
             if not fractional:
                 break
-            cuts = self.E.gomory_cuts(is_int_col, max(5, min(20, W.num_constrs)))
-            if not cuts:
+            max_cuts = max(5, min(20, W.num_constrs))
+            covers = cuts.cover_cuts(self.LM, lb, ub, is_int_col, x, max_cuts)
+            gmi = self.E.gomory_cuts(is_int_col, max_cuts)
+            new_cuts = []
+            tags = []
+            for c in covers:
+                new_cuts.append(c)
+                tags.append("cov")
+            for c in gmi:
+                new_cuts.append(c)
+                tags.append("gmi")
+            if not new_cuts:
                 break
-            n_cuts = len(cuts)
+            n_cuts = len(new_cuts)
             B = self.E.basis()
             head = B.head + [0] * n_cuts
             stat = B.stat + [0] * n_cuts
-            for k, c in enumerate(cuts):
-                if P.trace:
-                    parts = []
-                    for i, (j, a) in enumerate(c.coefs.items()):
-                        parts.append(("" if i == 0 else (" - " if a < 0 else " + ")) + g(a if i == 0 else abs(a))
-                                     + " " + M.vars[j].name)
-                    print(f"[割平面] 新割 gmi{W.num_constrs - m0 + 1}：" + "".join(parts) + f" ≥ {g(c.rhs)}")
+            for k, c in enumerate(new_cuts):
+                self.print_cut(c, tags[k], W.num_constrs - m0 + 1)
                 head[len(B.head) + k] = nv + W.num_constrs  # 新的松弛变量一开始在基里
                 stat[len(B.stat) + k] = lpe.BASIC
-                W.add_constr(c, f"gmi{W.num_constrs - m0 + 1}")
+                W.add_constr(c, f"{tags[k]}{W.num_constrs - m0 + 1}")
             cut_iters += self.E.iterations()
             self.new_engine(W)
             self.E.load_basis(lpe.Basis(head, stat), True)
             if P.trace:
-                print(f"[割平面] 第 {rnd + 1} 轮：加入 {n_cuts} 个 Gomory 割，重新求解根节点")
+                print(f"[割平面] 第 {rnd + 1} 轮：加入 {n_cuts} 个割平面，重新求解根节点")
             if self.E.solve(self.max_it) != lpe.OPTIMAL:
                 break
             nobj = self.E.objective()
@@ -627,6 +775,7 @@ class _Run:
             self.R.cuts = K.num_constrs - m0
             cut_iters += self.E.iterations()
             self.new_engine(K)
+            self.KM = K
         if P.verbose and self.R.cuts > 0:
-            print(f"Root cuts: {self.R.cuts} Gomory cuts kept, root bound {g(sgn * obj)}")
+            print(f"Root cuts: {self.R.cuts} cuts kept, root bound {g(sgn * obj)}")
         return cut_iters

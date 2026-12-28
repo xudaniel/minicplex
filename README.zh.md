@@ -418,7 +418,7 @@ ctest --test-dir build          # 或 ./build/minicplex_tests
 | `--duals` | 线性规划：打印每条约束的影子价格（对偶值）和每个变量的既约成本 |
 | `--write FILE` | 把读入的模型重新写成 LP 格式 |
 | `--branch pc\|frac` | 分支规则：`pc` 可靠性 / 伪成本分支（默认），`frac` 最分数变量 |
-| `--cuts K` | 根节点 Gomory 割的轮数（默认 2，0 为关闭） |
+| `--cuts K` | 根节点割平面的轮数，含 Gomory 割和覆盖割（默认 2，0 为关闭，同时关闭树内割） |
 | `--no-presolve` | 关闭预处理 |
 | `--trace` | 打印每一次换基和每一个分支决定（学习用，见[代码解析](#代码解析)） |
 

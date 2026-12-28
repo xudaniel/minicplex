@@ -18,7 +18,7 @@ USAGE = """usage: minicplex [options] model.lp
   --duals         LP: print shadow prices of constraints and reduced costs
   --write FILE    write the parsed model back out in LP format
   --branch R      branching rule: pc (pseudo-cost, default) | frac (most fractional)
-  --cuts K        rounds of root Gomory cuts (default 2, 0 = off)
+  --cuts K        rounds of root cuts, Gomory + cover (default 2, 0 = off)
   --no-presolve   skip presolve
   --trace         print every simplex pivot and branching decision (for learning)"""
 

@@ -222,6 +222,83 @@ public final class SolverTest {
         check(allValid, "every Gomory cut is valid");
     }
 
+    static void testCoverCutsAreValid() {
+        Random rng = new Random(2026);
+        int checked = 0, cutsSeen = 0;
+        boolean allValid = true;
+        for (int t = 0; t < 120; ++t) {
+            Model M = new Model();
+            final int n = 6;
+            for (int j = 0; j < n; ++j) M.addVar(0, 1, VarType.BINARY);
+            for (int i = 0; i < 3; ++i) {
+                LinExpr e = new LinExpr();
+                int wsum = 0;
+                for (int j = 0; j < n; ++j) {
+                    int a = ri(rng, 1, 7);
+                    if (ri(rng, 0, 4) == 0) a = -a;
+                    e = e.plus(a, new Var(j));
+                    wsum += Math.abs(a);
+                }
+                int b = ri(rng, 3, Math.max(4, wsum - 2));
+                if (ri(rng, 0, 1) == 0) M.addConstr(e.le(b));
+                else M.addConstr(e.ge(-b));
+            }
+            LinExpr obj = new LinExpr();
+            for (int j = 0; j < n; ++j) obj = obj.plus(ri(rng, 1, 9), new Var(j));
+            M.setObjective(obj, ObjSense.MAXIMIZE);
+            LPEngine E = new LPEngine(M, -1.0);
+            if (E.solve(10000) != LPEngine.LPStatus.OPTIMAL) continue;
+            double[] lb = new double[n], ub = new double[n];
+            boolean[] isInt = new boolean[n];
+            java.util.Arrays.fill(ub, 1.0);
+            java.util.Arrays.fill(isInt, true);
+            List<Constraint> cuts = CoverCuts.generate(M, lb, ub, isInt, E.colValues(), 20);
+            cutsSeen += cuts.size();
+            double[] p = new double[n];
+            for (int mask = 0; mask < (1 << n); ++mask) {
+                for (int j = 0; j < n; ++j) p[j] = (mask >> j) & 1;
+                if (!Solver.checkFeasible(M, p)) continue;
+                ++checked;
+                for (Constraint c : cuts) {
+                    double act = 0;
+                    for (var en : c.coefs.entrySet()) act += en.getValue() * p[en.getKey()];
+                    if (act < c.rhs - 1e-7) allValid = false;
+                }
+            }
+        }
+        System.out.println("  cover: " + cutsSeen + " cuts checked against " + checked + " integer points");
+        check(cutsSeen > 20, "enough cover cuts generated");
+        check(allValid, "every cover cut is valid");
+    }
+
+    static void testInTreeCutsKeepOptima() {
+        Random rng = new Random(99);
+        int agree = 0, instances = 40;
+        for (int t = 0; t < instances; ++t) {
+            Model M = new Model();
+            final int n = 8;
+            for (int j = 0; j < n; ++j) M.addVar(0, 1, VarType.BINARY);
+            for (int i = 0; i < 3; ++i) {
+                LinExpr e = new LinExpr();
+                for (int j = 0; j < n; ++j) e = e.plus(ri(rng, 1, 9), new Var(j));
+                M.addConstr(e.le(ri(rng, 8, 20)));
+            }
+            LinExpr obj = new LinExpr();
+            for (int j = 0; j < n; ++j) obj = obj.plus(ri(rng, 1, 9), new Var(j));
+            M.setObjective(obj, ObjSense.MAXIMIZE);
+            Params off = new Params(), on = new Params();
+            off.cutRounds = 0;
+            on.cutRounds = 2;
+            Result a = Solver.solve(M, off), b = Solver.solve(M, on);
+            if (a.status == Status.OPTIMAL && b.status == Status.OPTIMAL
+                    && Math.abs(a.objective - b.objective) <= 1e-6 * (1 + Math.abs(a.objective))
+                    && Solver.checkFeasible(M, b.x))
+                ++agree;
+        }
+        System.out.println("  in-tree cuts: " + agree + "/" + instances + " match the no-cut optimum");
+        check(agree == instances, "in-tree cuts keep the optimum");
+    }
+
     static void testShadowPrices() {
         // 面包店 LP：手算得面粉每公斤值 0.75，工时每小时值 0.5
         Model m = new Model();
@@ -400,6 +477,8 @@ public final class SolverTest {
         testShadowPrices();
         testPresolve();
         testGomoryCutsAreValid();
+        testCoverCutsAreValid();
+        testInTreeCutsKeepOptima();
         testKnapsack();
         testReaderRoundTrip();
         testRandomVsBruteForce(500);

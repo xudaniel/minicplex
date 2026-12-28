@@ -4,7 +4,7 @@ package minicplex;
 public final class Params {
     public boolean relaxIntegrality = false;  // solve the LP relaxation only
     public Branching branching = Branching.PSEUDO_COST;
-    public int cutRounds = 2;                 // rounds of root Gomory cuts (0 = off)
+    public int cutRounds = 2;                 // rounds of root cuts, Gomory + cover (0 = off)
     public boolean presolve = true;           // bound propagation + coefficient tightening
     public double intTol = 1e-6;              // integrality tolerance (CPLEX EpInt)
     public double mipGap = 1e-6;              // relative MIP gap (CPLEX EpGap)
